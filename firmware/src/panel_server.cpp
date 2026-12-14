@@ -1,5 +1,7 @@
 #include "panel_server.h"
 
+#include "diag_log.h"
+
 #include "panel_page.h"
 
 void PanelServer::begin(WebServer& http, ProgramStore* store, VmRunner* vm, RobotLink* robot) {
@@ -99,7 +101,7 @@ void PanelServer::loop(uint32_t now) {
   // Safety: release buttons of a client that went silent (no heartbeat).
   for (uint8_t c = 0; c < panelcore::ButtonTracker::kClients; c++) {
     if (buttons_.holdsAny(c) && now - lastMsgMs_[c] > kSilentReleaseMs) {
-      Serial.printf("[panel] client %u silent, releasing its buttons\n", c);
+      dlogf("[panel] client %u silent, releasing its buttons\n", c);
       releaseClient(c);
     }
   }

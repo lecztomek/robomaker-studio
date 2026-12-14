@@ -1,5 +1,7 @@
 #include "device_sync.h"
 
+#include "diag_log.h"
+
 #include <WiFi.h>
 #include <time.h>
 
@@ -48,14 +50,14 @@ void DeviceSync::setState(CloudStatus::State s) {
 }
 
 void DeviceSync::setError(const char* msg) {
-  Serial.printf("[cloud] error: %s\n", msg);
+  dlogf("[cloud] error: %s\n", msg);
   xSemaphoreTake(mutex_, portMAX_DELAY);
   strlcpy(status_.error, msg, sizeof status_.error);
   xSemaphoreGive(mutex_);
 }
 
 void DeviceSync::setNotice(const char* msg) {
-  Serial.printf("[cloud] %s\n", msg);
+  dlogf("[cloud] %s\n", msg);
   xSemaphoreTake(mutex_, portMAX_DELAY);
   strlcpy(status_.notice, msg, sizeof status_.notice);
   xSemaphoreGive(mutex_);
@@ -103,7 +105,7 @@ bool DeviceSync::ensureIdentity() {
     if (uid.length() && rt.length()) {
       fb_.setIdentity(uid.c_str(), rt.c_str());
       identityLoaded_ = true;
-      Serial.printf("[cloud] device id %s\n", uid.c_str());
+      dlogf("[cloud] device id %s\n", uid.c_str());
     }
   }
   if (identityLoaded_) return true;
@@ -117,7 +119,7 @@ bool DeviceSync::ensureIdentity() {
   }
   settings_->setIdentity(uid.c_str(), rt.c_str());
   identityLoaded_ = true;
-  Serial.printf("[cloud] signed up, device id %s\n", uid.c_str());
+  dlogf("[cloud] signed up, device id %s\n", uid.c_str());
   return true;
 }
 
@@ -183,7 +185,7 @@ void DeviceSync::handleUnpaired() {
       if (r == FirebaseClient::Result::Ok) {
         code = c;
         settings_->setPairCode(code, nowEpoch);
-        Serial.printf("[cloud] new pairing code %s\n", c);
+        dlogf("[cloud] new pairing code %s\n", c);
       } else if (r != FirebaseClient::Result::Conflict) {
         if (r == FirebaseClient::Result::Denied) fb_.invalidate();
         setError(fb_.lastError().c_str());
@@ -208,7 +210,7 @@ void DeviceSync::handleUnpaired() {
   static uint32_t lastPrint = 0;
   if (millis() - lastPrint > 30000 || lastPrint == 0) {
     lastPrint = millis();
-    Serial.printf("[cloud] pairing code: %s\n", shown);
+    dlogf("[cloud] pairing code: %s\n", shown);
   }
   heartbeatDue_ = true;
   nextActionMs_ = millis() + kPollUnpairedMs;
@@ -233,7 +235,7 @@ void DeviceSync::handlePaired(const cloudutil::DeviceDoc& d) {
 }
 
 void DeviceSync::downloadDeployment(const cloudutil::DeviceDoc& d) {
-  Serial.printf("[cloud] downloading deployment %lld\n", (long long)d.deployRev);
+  dlogf("[cloud] downloading deployment %lld\n", (long long)d.deployRev);
   cloudutil::DeploymentDoc p;
   auto r = fb_.getDeployment(p);
   if (r != FirebaseClient::Result::Ok) {
@@ -285,7 +287,7 @@ void DeviceSync::downloadDeployment(const cloudutil::DeviceDoc& d) {
   }
   rejectedDeployRev_ = -1;
   setNotice(notice.c_str());
-  Serial.printf("[cloud] deployment stored: \"%s\" v%lld, %u bytes program, %u bytes panel\n", m.title.c_str(),
+  dlogf("[cloud] deployment stored: \"%s\" v%lld, %u bytes program, %u bytes panel\n", m.title.c_str(),
                 (long long)m.revision, (unsigned)m.size, (unsigned)p.panel.size());
   heartbeatDue_ = true;  // report loadedProject/loadedRevision right away
 }
@@ -304,7 +306,7 @@ void DeviceSync::heartbeatIfDue() {
     nextHeartbeatMs_ = millis() + kHeartbeatMs;
   } else {
     if (r == FirebaseClient::Result::Denied) fb_.invalidate();
-    Serial.printf("[cloud] heartbeat failed: %s\n", fb_.lastError().c_str());
+    dlogf("[cloud] heartbeat failed: %s\n", fb_.lastError().c_str());
     nextHeartbeatMs_ = millis() + 30000;
     heartbeatDue_ = false;
   }

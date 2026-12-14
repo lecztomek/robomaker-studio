@@ -63,3 +63,12 @@ if(ARDUINOJSON_INCLUDE)
 else()
   message(STATUS "ArduinoJson not found (set ARDUINOJSON_DIR): skipping test_firestore_json")
 endif()
+
+if(ARDUINOJSON_INCLUDE)
+  add_executable(test_diagcore
+    test_diagcore.cpp
+    ${LIB_DIR}/diagcore/src/diagcore.cpp)
+  target_include_directories(test_diagcore PRIVATE ${LIB_DIR}/diagcore/src ${ARDUINOJSON_INCLUDE})
+  target_compile_options(test_diagcore PRIVATE -Wall -Wextra)
+  add_test(NAME diagcore COMMAND test_diagcore)
+endif()

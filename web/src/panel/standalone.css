@@ -14,3 +14,4 @@ main .panel-grid { max-height: 100%; }
 /* iOS: no grey tap flash, no double-tap zoom on widgets */
 * { -webkit-tap-highlight-color: transparent; }
 .panel-grid button { touch-action: none; }
+.diaglink { text-decoration: none; font-size: 18px; }

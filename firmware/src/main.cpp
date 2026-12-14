@@ -3,6 +3,7 @@
 
 #include "config.h"
 #include "device_sync.h"
+#include "diag_server.h"
 #include "panel_server.h"
 #include "program_store.h"
 #include "robot_link.h"
@@ -17,6 +18,7 @@ RobotLink Robot;
 VmRunner Vm;
 DeviceSync Sync;
 PanelServer Panel;
+DiagServer Diag;
 WifiPortal Portal;
 static StatusLed Led;
 
@@ -73,6 +75,7 @@ void setup() {
   Vm.begin(&Robot, &Programs);  // cached program runs even without WiFi
   Portal.begin(&Settings);
   Panel.begin(Portal.web(), &Programs, &Vm, &Robot);
+  Diag.begin(Portal.web(), &Programs, &Vm, &Robot, &Sync, &Portal);
   Sync.begin(&Settings, &Programs);
 }
 
@@ -81,6 +84,7 @@ void loop() {
   Portal.loop(now);
   Vm.loop(now);
   Panel.loop(now);
+  Diag.loop(now);
   checkBootButton(now);
   updateLed();
   Led.update(now);

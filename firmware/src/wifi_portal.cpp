@@ -1,5 +1,7 @@
 #include "wifi_portal.h"
 
+#include "diag_log.h"
+
 #include <ArduinoJson.h>
 #include <ESPmDNS.h>
 #include <WiFi.h>
@@ -34,7 +36,7 @@ bool WifiPortal::staConnected() const { return WiFi.status() == WL_CONNECTED; }
 
 void WifiPortal::startSta() {
   String ssid = settings_->wifiSsid(), pass = settings_->wifiPass();
-  Serial.printf("[wifi] connecting to \"%s\"\n", ssid.c_str());
+  dlogf("[wifi] connecting to \"%s\"\n", ssid.c_str());
   WiFi.mode(apUp_ ? WIFI_AP_STA : WIFI_STA);
   WiFi.setHostname("robomaker");
   WiFi.disconnect();
@@ -49,7 +51,7 @@ void WifiPortal::startAp() {
   dns_.start(53, "*", WiFi.softAPIP());
   apUp_ = true;
   apOffAt_ = 0;
-  Serial.printf("[wifi] access point \"%s\" at %s\n", apName_.c_str(), WiFi.softAPIP().toString().c_str());
+  dlogf("[wifi] access point \"%s\" at %s\n", apName_.c_str(), WiFi.softAPIP().toString().c_str());
 }
 
 void WifiPortal::stopAp() {
@@ -58,11 +60,11 @@ void WifiPortal::stopAp() {
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   apUp_ = false;
-  Serial.println("[wifi] access point off");
+  dlog("[wifi] access point off");
 }
 
 void WifiPortal::forgetWifi() {
-  Serial.println("[wifi] forgetting credentials");
+  dlog("[wifi] forgetting credentials");
   settings_->clearWifi();
   hasCreds_ = false;
   WiFi.disconnect(true, true);
@@ -83,7 +85,7 @@ void WifiPortal::loop(uint32_t now) {
     if (!mdnsUp_ && MDNS.begin("robomaker")) {
       MDNS.addService("http", "tcp", 80);
       mdnsUp_ = true;
-      Serial.printf("[wifi] connected, ip %s, robomaker.local\n", WiFi.localIP().toString().c_str());
+      dlogf("[wifi] connected, ip %s, robomaker.local\n", WiFi.localIP().toString().c_str());
     }
     if (apUp_) {
       if (apOffAt_ == 0) apOffAt_ = now + kApGraceAfterStaMs;

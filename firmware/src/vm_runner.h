@@ -29,6 +29,11 @@ class VmRunner : public robovm::Host {
   bool running() const { return vm_ && vm_->state() == robovm::State::Running; }
   void panelToJson(JsonObject out) const;
 
+  // Diagnostics page: stop the program (state "stopped") / restart it from the beginning.
+  void stopProgram();
+  void startProgram(uint32_t nowMs) { reload(nowMs); }
+  void stopMotors();  // stops the program's motors and writes the packet at once
+
   // Live panel (docs/device-panel.md). Input from a phone: stores the value and fires the
   // VM event panel(id, value), like the simulator's panelInput().
   void panelInput(uint8_t id, float value);

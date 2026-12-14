@@ -28,6 +28,7 @@ button.sec{background:#e3e8ef;color:#223}button.red{background:#d33}
 <h2>Parowanie z kontem</h2><div class="code" id="code">---</div>
 <div class="hint">Wpisz ten kod na stronie RoboMaker Studio → Projekty → Moje roboty</div></div>
 <a class="big" id="panelLink" href="/panel" style="display:none">🎛 Panel sterowania</a>
+<a class="big" href="/diag" style="background:#e3e8ef;color:#223;font-size:17px;padding:12px">🔧 Czujniki i test</a>
 <div class="card"><h2>Status</h2><table id="st"></table></div>
 <div class="card"><h2>WiFi</h2>
 <div id="nets"></div>

@@ -1,5 +1,5 @@
 // The control panel page served by the robot (ESP): docs/device-panel.md.
-// Built into one gzip'd HTML file and embedded in the firmware (npm run esp-panel).
+// Built into one gzip'd HTML file and embedded in the firmware (npm run esp-pages).
 import "./panel.css";
 import "./standalone.css";
 import type { Panel } from "./model.ts";

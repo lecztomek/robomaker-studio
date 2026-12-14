@@ -1,0 +1,8 @@
+{
+  "name": "diagcore",
+  "version": "0.1.0",
+  "description": "Pure logic of the /diag test page: hex formatting, log ring buffer, request validation, diag JSON",
+  "frameworks": "*",
+  "platforms": "*",
+  "dependencies": { "bblanchon/ArduinoJson": "^7" }
+}
