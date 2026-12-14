@@ -314,9 +314,11 @@ export class CloudUi {
           <p>${programLine(d, projects)}</p>
         </div>
         <div class="pactions">
+          <button data-a="panel" title="Otwórz panel sterowania na telefonie">🎛 Panel na telefonie</button>
           <button data-a="rename">✏ Nazwa</button>
           <button data-a="unpair" class="danger" title="Odłącz od konta">Odłącz</button>
         </div>`;
+      row.querySelector('[data-a="panel"]')!.addEventListener("click", () => showPanelLink(d, !!online));
       row.querySelector('[data-a="rename"]')!.addEventListener("click", async () => {
         const name = prompt("Nowa nazwa robota:", d.name);
         if (!name) return;
@@ -444,4 +446,47 @@ function loadFlasher() {
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then((m: { version?: string }) => ($("fwVersion").textContent = `Wersja oprogramowania: ${m.version ?? "?"}`))
     .catch(() => ($("fwVersion").textContent = "Plik z oprogramowaniem jest dostępny tylko na stronie (GitHub Pages)."));
+}
+
+/** QR codes to open the robot's panel on a phone (docs/device-panel.md). */
+export async function showPanelLink(d: cloud.Device, online: boolean) {
+  const { default: qrcode } = await import("qrcode-generator");
+  const qr = (text: string) => {
+    const q = qrcode(0, "M");
+    q.addData(text);
+    q.make();
+    return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+  };
+  const home = d.localIp && d.localIp !== "0.0.0.0" ? `http://${d.localIp}/panel` : "";
+  const ap = d.apName || "RoboMaker-…";
+  const apUrl = "http://192.168.4.1/panel";
+  $("panelLinkTitle").textContent = `🎛 Panel robota „${d.name}”`;
+  $("panelLinkBody").innerHTML = `
+    <div class="qrgrid">
+      <section>
+        <h3>🏠 W domowym WiFi</h3>
+        ${
+          home
+            ? `<div class="qr">${qr(home)}</div>
+               <p>Zeskanuj aparatem telefonu (telefon w tym samym WiFi co robot) albo wpisz:<br>
+               <a href="${esc(home)}" target="_blank" rel="noopener"><b>${esc(home)}</b></a><br>
+               <small>albo <a href="http://robomaker.local/panel" target="_blank" rel="noopener">robomaker.local/panel</a> (iPhone, komputer)</small></p>
+               ${online ? "" : `<p class="muted">⚠ Robot jest teraz offline – adres może być nieaktualny.</p>`}`
+            : `<p class="muted">Robot jeszcze nie podał swojego adresu – włącz go i połącz z WiFi.<br>
+               Spróbuj też <a href="http://robomaker.local/panel" target="_blank" rel="noopener">robomaker.local/panel</a>.</p>`
+        }
+      </section>
+      <section>
+        <h3>🌳 Bez internetu – WiFi robota</h3>
+        <ol>
+          <li>Połącz telefon z siecią <b>${esc(ap)}</b>${
+            d.apName ? ` – zeskanuj:<div class="qr small">${qr(`WIFI:T:nopass;S:${d.apName.replace(/([\\;,:"])/g, "\\$1")};;`)}</div>` : "."
+          }</li>
+          <li>Otwórz panel:<div class="qr small">${qr(apUrl)}</div><b>${apUrl}</b></li>
+        </ol>
+        <p class="muted">iPhone może pokazać okienko „Zaloguj się do sieci” ze stroną robota – stuknij tam „🎛 Panel sterowania”.
+        Sieć robota włącza się sama, gdy robot nie znajdzie domowego WiFi (np. w ogrodzie).</p>
+      </section>
+    </div>`;
+  $<HTMLDialogElement>("panelLinkDialog").showModal();
 }

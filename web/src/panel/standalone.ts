@@ -23,6 +23,7 @@ const $ = (id: string) => document.getElementById(id)!;
 const VM_TEXT: Record<string, string> = { running: "działa", idle: "czeka", stopped: "zatrzymany", error: "błąd programu" };
 
 let view: PanelView | null = null;
+let ratio = 12 / 7;
 let ws: WebSocket | null = null;
 let retry = 0;
 
@@ -55,6 +56,7 @@ async function load() {
   } else {
     message("");
     view = new PanelView($("grid"), info.panel, { mode: "live", onInput: send });
+    ratio = info.panel.cols / info.panel.rows;
     fit();
   }
   connect(info.ws ?? 81);
@@ -103,11 +105,11 @@ function fit() {
   const grid = $("grid").firstElementChild as HTMLElement | null;
   if (!grid) return;
   const box = $("grid").getBoundingClientRect();
-  const ratio = parseFloat(getComputedStyle(grid).aspectRatio.split("/")[0]) / parseFloat(getComputedStyle(grid).aspectRatio.split("/")[1] || "1");
   grid.style.maxWidth = "none";
   grid.style.width = `${Math.min(box.width - 16, (box.height - 16) * ratio)}px`;
 }
 window.addEventListener("resize", fit);
+window.addEventListener("orientationchange", () => setTimeout(fit, 300)); // iOS reports the new size late
 
 // A newly deployed project may change the panel: reload it when the page becomes visible again.
 document.addEventListener("visibilitychange", () => {

@@ -50,7 +50,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/pairing/$(request.resource.data.pairCode)).data.device == dev
         && request.time < get(/databases/$(database)/documents/pairing/$(request.resource.data.pairCode)).data.createdAt + duration.value(15, 'm');
       allow update: if (isOwner() && keepsOwner() && changes(['name', 'deployRev', 'deployedAt', 'deployedProject', 'deployedTitle', 'deployedRevision', 'program', 'panel', 'settings']))
-        || (signedIn() && request.auth.uid == dev && changes(['lastSeen', 'fw', 'vmVersion', 'loadedProject', 'loadedRevision']));
+        || (signedIn() && request.auth.uid == dev && changes(['lastSeen', 'fw', 'vmVersion', 'loadedProject', 'loadedRevision', 'localIp', 'apName']));
       allow delete: if isOwner();
     }
   }

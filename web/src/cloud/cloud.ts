@@ -130,6 +130,8 @@ export interface Device {
   loadedProject: string | null;
   loadedRevision: number | null;
   fw: string;
+  localIp: string;
+  apName: string;
 }
 
 export const PAIR_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -153,6 +155,8 @@ export async function listDevices(): Promise<Device[]> {
     loadedProject: d.get("loadedProject") ?? null,
     loadedRevision: d.get("loadedRevision") ?? null,
     fw: d.get("fw") ?? "",
+    localIp: d.get("localIp") ?? "",
+    apName: d.get("apName") ?? "",
   }));
 }
 

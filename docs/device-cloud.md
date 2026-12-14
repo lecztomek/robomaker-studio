@@ -15,7 +15,7 @@ devices/{deviceUid}  owner, name, pairCode, pairedAt,                     create
                      deployedTitle, deployedRevision,                     "📤 Wgraj na robota"
                      program, panel, settings                             (the deployment)
                      lastSeen, fw, vmVersion,                             written by ESP
-                     loadedProject, loadedRevision
+                     loadedProject, loadedRevision, localIp, apName
 ```
 
 **Deploying is explicit.** Saving a project never changes what a robot runs.
@@ -65,7 +65,9 @@ All REST calls use `key=<apiKey>` from the public web config.
    meta in LittleFS, restart the VM, reload the panel. The web never deploys a
    program with errors.
 5. **Heartbeat** every 5 min and after each download: commit with `update` of `devices/{uid}` fields
-   `fw`, `vmVersion`, `loadedProject` (= deployedProject), `loadedRevision` (= deployedRevision)
+   `fw`, `vmVersion`, `loadedProject` (= deployedProject), `loadedRevision` (= deployedRevision),
+   `localIp` (address in the home WiFi, for the panel link/QR on the web) and `apName`
+   (the robot's own WiFi `RoboMaker-XXXX`); also sent right away when the local IP changes
    (`updateMask.fieldPaths` = those four),
    `currentDocument.exists=true` and transform `lastSeen` = `REQUEST_TIME`.
 6. **Unpairing.** The owner deletes `devices/{uid}` → next poll gets 404 → back to

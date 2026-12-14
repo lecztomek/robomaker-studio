@@ -108,14 +108,16 @@ TEST_CASE("commit bodies") {
   CHECK(d["writes"][0]["currentDocument"]["exists"].as<bool>() == false);
   CHECK(std::string(d["writes"][0]["updateTransforms"][0]["setToServerValue"].as<const char*>()) == "REQUEST_TIME");
 
-  std::string h = buildHeartbeatCommit("robomaker-studio", "UID", "0.1.0", 1, "proj1", 9);
+  std::string h = buildHeartbeatCommit("robomaker-studio", "UID", "0.1.0", 1, "proj1", 9, "192.168.1.23", "RoboMaker-AB12");
+  CHECK(h.find("\"localIp\":{\"stringValue\":\"192.168.1.23\"}") != std::string::npos);
+  CHECK(h.find("\"apName\"") != std::string::npos);
   JsonDocument e;
   REQUIRE(!deserializeJson(e, h));
   CHECK(std::string(e["writes"][0]["update"]["name"].as<const char*>()) ==
         "projects/robomaker-studio/databases/(default)/documents/devices/UID");
   CHECK(std::string(e["writes"][0]["update"]["fields"]["loadedProject"]["stringValue"].as<const char*>()) == "proj1");
   CHECK(std::string(e["writes"][0]["update"]["fields"]["loadedRevision"]["integerValue"].as<const char*>()) == "9");
-  CHECK(e["writes"][0]["updateMask"]["fieldPaths"].size() == 4);
+  CHECK(e["writes"][0]["updateMask"]["fieldPaths"].size() == 6);
   CHECK(e["writes"][0]["currentDocument"]["exists"].as<bool>() == true);
   CHECK(std::string(e["writes"][0]["updateTransforms"][0]["fieldPath"].as<const char*>()) == "lastSeen");
 }
