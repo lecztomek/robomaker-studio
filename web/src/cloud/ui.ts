@@ -23,15 +23,20 @@ export class CloudUi {
   private lastSaved = "";
   private timer = 0;
   private active: string | null = null;
-  private tab: "mine" | "gallery" | "robots" = "mine";
+  private tab: "mine" | "gallery" = "mine";
+  private revision = 0; // version of the open cloud project
 
   constructor(ed: Editor) {
     this.ed = ed;
     $("account").addEventListener("click", () => this.accountClick());
     $("projectsBtn").addEventListener("click", () => this.openDialog());
+    $("robotsBtn").addEventListener("click", () => {
+      $<HTMLDialogElement>("robotsDialog").showModal();
+      this.renderRobotsDialog();
+    });
     document.querySelectorAll<HTMLButtonElement>("#projectsDialog .ptabs button").forEach((b) =>
       b.addEventListener("click", () => {
-        this.tab = b.dataset.ptab as "mine" | "gallery" | "robots";
+        this.tab = b.dataset.ptab as "mine" | "gallery";
         this.renderList();
       }),
     );
@@ -76,6 +81,7 @@ export class CloudUi {
       if (cur.id) {
         const p = await cloud.loadProject(cur.id).catch(() => null);
         if (p) {
+          this.revision = p.revision;
           this.lastSaved = this.snapshot();
           this.status("saved");
           return;
@@ -83,6 +89,7 @@ export class CloudUi {
       }
       // Local project → first upload to the account.
       const id = await cloud.createProject(cur.title, cur.data, this.ed.program());
+      this.revision = 1;
       this.ed.setId(id);
       this.lastSaved = this.snapshot();
       if (!this.active) await this.makeActive(id);
@@ -114,6 +121,7 @@ export class CloudUi {
     try {
       await cloud.saveProject(c.id, c.title, c.data, this.ed.program());
       this.lastSaved = snap;
+      this.revision++;
       if (c.id === this.active) await cloud.pushActive(c.id); // robot downloads the new version
       this.status("saved");
     } catch (e) {
@@ -124,7 +132,7 @@ export class CloudUi {
   private status(s: "local" | "saving" | "saved" | "error", detail = "") {
     const el = $("cloudStatus");
     el.className = "cloud-status " + s;
-    el.textContent = { local: "💾 w przeglądarce", saving: "☁ zapisuję…", saved: "☁ zapisano", error: "⚠ błąd zapisu" }[s];
+    el.textContent = { local: "💾 w przeglądarce", saving: "☁ zapisuję…", saved: `☁ zapisano · wersja ${this.revision}`, error: "⚠ błąd zapisu" }[s];
     el.title = detail || { local: "Zaloguj się, żeby zapisywać w chmurze", saving: "", saved: "Zapisano na koncie", error: "" }[s];
   }
 
@@ -144,7 +152,6 @@ export class CloudUi {
     box.innerHTML = `<p class="muted">Wczytuję…</p>`;
     try {
       if (this.tab === "mine") await this.renderMine(box);
-      else if (this.tab === "robots") await this.renderRobots(box);
       else await this.renderGallery(box);
     } catch (e) {
       box.innerHTML = `<p class="muted">⚠ ${esc((e as Error).message)}</p>`;
@@ -171,7 +178,7 @@ export class CloudUi {
           ${isActive ? `<span class="badge active">⭐ aktywny w robocie</span>` : ""}
           ${p.publishedAs ? `<span class="badge">🌍 opublikowany</span>` : ""}
           ${p.id === cur ? `<span class="badge">✏ otwarty</span>` : ""}
-          <small>${when(p.updatedAt)}</small>
+          <small>wersja ${p.revision} · ${when(p.updatedAt)}</small>
         </div>
         <div class="pactions">
           ${p.id === cur ? "" : `<button data-a="open">Otwórz</button>`}
@@ -183,6 +190,7 @@ export class CloudUi {
         const d = await cloud.loadProject(p.id);
         if (!d) return;
         this.ed.open(d.title, d.data, p.id);
+        this.revision = d.revision;
         this.lastSaved = this.snapshot();
         this.status("saved");
         $<HTMLDialogElement>("projectsDialog").close();
@@ -200,6 +208,16 @@ export class CloudUi {
         this.renderList();
       });
       box.append(row);
+    }
+  }
+
+  private async renderRobotsDialog() {
+    const box = $("robotList");
+    box.innerHTML = `<p class="muted">Wczytuję…</p>`;
+    try {
+      await this.renderRobots(box);
+    } catch (e) {
+      box.innerHTML = `<p class="muted">⚠ ${esc((e as Error).message)}</p>`;
     }
   }
 
@@ -229,13 +247,13 @@ export class CloudUi {
       err.textContent = "Łączę…";
       try {
         await cloud.claimDevice(code, String(f.get("name")).trim() || "Robot", this.active);
-        this.renderList();
+        this.renderRobotsDialog();
       } catch (e) {
         err.textContent = (e as Error).message;
       }
     });
     if (!list.length) box.insertAdjacentHTML("beforeend", `<p class="muted">Nie masz jeszcze połączonych robotów.</p>`);
-    const titles = new Map((await cloud.listProjects()).map((p) => [p.id, p.title]));
+    const projects = new Map((await cloud.listProjects()).map((p) => [p.id, p]));
     for (const d of list) {
       const online = d.lastSeen && Date.now() - d.lastSeen.getTime() < 6 * 60_000;
       const row = document.createElement("div");
@@ -245,7 +263,7 @@ export class CloudUi {
           <b>🤖 ${esc(d.name)}</b>
           <span class="badge ${online ? "active" : ""}">${online ? "● online" : "offline"}</span>
           <small>${d.lastSeen ? "widziany " + when(d.lastSeen) : "jeszcze się nie zgłosił"}</small>
-          <p>Program: ${d.activeProject ? esc(titles.get(d.activeProject) ?? "(usunięty projekt)") : "— ustaw ⭐ aktywny projekt"}</p>
+          <p>${programLine(d, projects)}</p>
         </div>
         <div class="pactions">
           <button data-a="rename">✏ Nazwa</button>
@@ -255,12 +273,12 @@ export class CloudUi {
         const name = prompt("Nowa nazwa robota:", d.name);
         if (!name) return;
         await cloud.renameDevice(d.id, name);
-        this.renderList();
+        this.renderRobotsDialog();
       });
       row.querySelector('[data-a="unpair"]')!.addEventListener("click", async () => {
         if (!confirm(`Odłączyć „${d.name}” od konta? Robot pokaże nowy kod parowania.`)) return;
         await cloud.unpairDevice(d.id);
-        this.renderList();
+        this.renderRobotsDialog();
       });
       box.append(row);
     }
@@ -275,7 +293,7 @@ export class CloudUi {
       row.className = "prow";
       row.innerHTML = `
         <div class="pinfo">
-          <b>${esc(g.title)}</b> <small>· ${esc(g.authorName || "anonim")} · ${when(g.publishedAt)}</small>
+          <b>${esc(g.title)}</b> <small>· ${esc(g.authorName || "anonim")} · wersja ${g.revision} · ${when(g.publishedAt)}</small>
           ${g.description ? `<p>${esc(g.description)}</p>` : ""}
         </div>
         <div class="pactions">
@@ -299,6 +317,7 @@ export class CloudUi {
     await this.flush();
     if (cloud.currentUser()) {
       const id = await cloud.createProject(d.title, d.data, "", g.id);
+      this.revision = 1;
       this.ed.open(d.title, d.data, id);
       this.lastSaved = "";
       this.changed(); // stores the compiled program
@@ -319,6 +338,7 @@ export class CloudUi {
     if (!cloud.currentUser()) return this.ed.open(title, data, undefined);
     try {
       const id = await cloud.createProject(title, data);
+      this.revision = 1;
       this.ed.open(title, data, id);
       this.lastSaved = "";
       this.changed();
@@ -354,4 +374,17 @@ export class CloudUi {
     await cloud.setActive(id);
     this.active = id;
   }
+}
+
+/** "Program: RC · wersja 5 ✓" or what the robot still has to download. */
+function programLine(d: cloud.Device, projects: Map<string, cloud.CloudProject>): string {
+  if (!d.activeProject) return "Program: — ustaw ⭐ aktywny projekt w Projektach";
+  const p = projects.get(d.activeProject);
+  if (!p) return "Program: (usunięty projekt)";
+  const head = `Program: <b>${esc(p.title)}</b> · wersja ${p.revision}`;
+  if (d.loadedProject === p.id && d.loadedRevision === p.revision) return `${head} <span class="badge active">✓ wgrany</span>`;
+  const has = d.loadedProject
+    ? `robot ma ${d.loadedProject === p.id ? `wersję ${d.loadedRevision}` : `inny projekt (${esc(projects.get(d.loadedProject)?.title ?? "?")})`}`
+    : "robot nic jeszcze nie pobrał";
+  return `${head} <span class="badge">⏳ ${has} – pobierze, gdy będzie online</span>`;
 }

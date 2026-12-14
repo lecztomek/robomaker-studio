@@ -620,3 +620,4 @@ form.pair { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; paddi
 form.pair b, form.pair p { width: 100%; margin: 0; }
 form.pair input[name="code"] { width: 9em; font: 600 18px ui-monospace, monospace; text-transform: uppercase; letter-spacing: 2px; }
 form.pair .perr { color: #d64545; }
+.logo small { font-weight: 400; font-size: 11px; color: #8a93a8; margin-left: 4px; }

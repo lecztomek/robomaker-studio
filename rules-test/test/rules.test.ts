@@ -105,7 +105,7 @@ test("paired robot reads its doc, owner's active project; not other projects", a
 
 test("device updates: robot only heartbeat fields, owner only name/active", async () => {
   await pairRobot();
-  await assertSucceeds(updateDoc(doc(robot(), "devices/robot1"), { lastSeen: serverTimestamp(), fw: "0.1", vmVersion: 1 }));
+  await assertSucceeds(updateDoc(doc(robot(), "devices/robot1"), { lastSeen: serverTimestamp(), fw: "0.1", vmVersion: 1, loadedProject: "p1", loadedRevision: 3 }));
   await assertFails(updateDoc(doc(robot(), "devices/robot1"), { owner: "robot1" }));
   await assertFails(updateDoc(doc(robot(), "devices/robot1"), { activeProject: "p2" }));
   await assertSucceeds(updateDoc(doc(alice(), "devices/robot1"), { activeProject: "p1", activeRev: 2, name: "Auto" }));

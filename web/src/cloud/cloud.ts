@@ -2,7 +2,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query,
+  addDoc, collection, increment, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query,
   serverTimestamp, setDoc, updateDoc, where, type Timestamp,
 } from "firebase/firestore";
 import { firebaseConfig } from "./config.ts";
@@ -22,6 +22,7 @@ export interface CloudProject {
   id: string;
   title: string;
   updatedAt: Date | null;
+  revision: number;
   publishedAs?: string;
   copiedFrom?: string;
 }
@@ -32,6 +33,7 @@ export interface GalleryItem {
   description: string;
   authorName: string;
   owner: string;
+  revision: number;
   publishedAt: Date | null;
 }
 
@@ -69,16 +71,17 @@ export async function listProjects(): Promise<CloudProject[]> {
       id: d.id,
       title: d.get("title") ?? "",
       updatedAt: date(d.get("updatedAt")),
+      revision: d.get("revision") ?? 1,
       publishedAs: d.get("publishedAs"),
       copiedFrom: d.get("copiedFrom"),
     }))
     .sort((a, b) => (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0));
 }
 
-export async function loadProject(id: string): Promise<{ title: string; data: ProjectData } | null> {
+export async function loadProject(id: string): Promise<{ title: string; data: ProjectData; revision: number } | null> {
   const d = await getDoc(doc(db, "projects", id));
   if (!d.exists()) return null;
-  return { title: d.get("title"), data: JSON.parse(d.get("data")) };
+  return { title: d.get("title"), data: JSON.parse(d.get("data")), revision: d.get("revision") ?? 1 };
 }
 
 export async function createProject(title: string, data: ProjectData, program = "", copiedFrom?: string) {
@@ -88,6 +91,7 @@ export async function createProject(title: string, data: ProjectData, program = 
     data: JSON.stringify(data),
     program,
     vmVersion: VM_VERSION,
+    revision: 1,
     updatedAt: serverTimestamp(),
     ...(copiedFrom ? { copiedFrom } : {}),
   });
@@ -101,6 +105,7 @@ export async function saveProject(id: string, title: string, data: ProjectData, 
     data: JSON.stringify(data),
     program,
     vmVersion: VM_VERSION,
+    revision: increment(1), // every save is a new version
     updatedAt: serverTimestamp(),
   });
 }
@@ -129,6 +134,9 @@ export interface Device {
   name: string;
   lastSeen: Date | null;
   activeProject: string | null;
+  loadedProject: string | null;
+  loadedRevision: number | null;
+  fw: string;
 }
 
 export const PAIR_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -146,6 +154,9 @@ export async function listDevices(): Promise<Device[]> {
     name: d.get("name") ?? "Robot",
     lastSeen: date(d.get("lastSeen")),
     activeProject: d.get("activeProject") ?? null,
+    loadedProject: d.get("loadedProject") ?? null,
+    loadedRevision: d.get("loadedRevision") ?? null,
+    fw: d.get("fw") ?? "",
   }));
 }
 
@@ -194,6 +205,7 @@ export async function listGallery(): Promise<GalleryItem[]> {
     description: d.get("description") ?? "",
     authorName: d.get("authorName") ?? "",
     owner: d.get("owner"),
+    revision: d.get("revision") ?? 1,
     publishedAt: date(d.get("publishedAt")),
   }));
 }
@@ -215,6 +227,7 @@ export async function publish(projectId: string, title: string, description: str
     description,
     data: JSON.stringify(data),
     sourceProject: projectId,
+    revision: p.get("revision") ?? 1,
     vmVersion: VM_VERSION,
     publishedAt: serverTimestamp(),
   };

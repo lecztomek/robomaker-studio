@@ -49,6 +49,8 @@ function loadProject(): Project {
 
 let project = loadProject();
 let cloudUi: CloudUi | null = null; // created at the end
+declare const __APP_VERSION__: string;
+document.getElementById("appVersion")!.textContent = __APP_VERSION__;
 let compiled: CompileResult | null = null;
 let runningAsm = ""; // program currently in the simulator
 
