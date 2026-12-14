@@ -1,0 +1,81 @@
+; Arithmetic, math natives and lists – results land in globals.
+.global sum div0 mod1 mod2 nan rnd1 rnd2 flr s c at big cmp logic l1 l2 len
+.list xs 3
+.func main
+  push 0.1
+  push 0.2
+  add
+  store sum
+  push 5
+  push 0
+  div
+  store div0
+  push -7.5
+  push 2
+  mod
+  store mod1
+  push 7
+  push -3
+  mod
+  store mod2
+  push -1
+  native math.sqrt
+  store nan
+  push 2.5
+  native math.round
+  store rnd1
+  push -2.5
+  native math.round
+  store rnd2
+  push -1.5
+  native math.floor
+  store flr
+  push 30
+  native math.sin
+  store s
+  push 60
+  native math.cos
+  store c
+  push 1
+  push -1
+  native math.atan2
+  store at
+  push 16777216
+  push 1
+  add
+  store big
+  push 3
+  push 3
+  le
+  push 2
+  push 3
+  ge
+  sub
+  store cmp
+  push 0
+  not
+  push 5
+  push 0
+  or
+  and
+  store logic
+  push 4
+  list_add xs
+  push 5
+  list_add xs
+  push 2
+  push 9
+  list_set xs
+  push 2
+  list_get xs
+  store l1
+  push 0
+  list_get xs
+  store l2
+  list_len xs
+  store len
+  push 1.25
+  native log.value
+  halt
+.end
+.on start main

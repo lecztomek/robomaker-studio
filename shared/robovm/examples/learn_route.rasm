@@ -1,0 +1,148 @@
+; Learn a route – each panel button moves the robot and records the move;
+; "Odtwórz" replays the whole route.
+;
+; Panel: 1 = Naprzód, 2 = W lewo, 3 = W prawo, 4 = Odtwórz, 5 = Wyczyść,
+;        6 = wskaźnik "Liczba ruchów".
+;
+; Blocks:
+;   kiedy naciśnięto [Naprzód]   dodaj NAPRZÓD do [trasa]; wykonaj ruch NAPRZÓD
+;   kiedy naciśnięto [W lewo]    dodaj W LEWO do [trasa];  wykonaj ruch W LEWO
+;   kiedy naciśnięto [W prawo]   dodaj W PRAWO do [trasa]; wykonaj ruch W PRAWO
+;   kiedy naciśnięto [Odtwórz]
+;     dla każdego [ruch] z [trasa]: wykonaj ruch [ruch]
+;   kiedy naciśnięto [Wyczyść]   wyczyść [trasa]
+;
+;   funkcja wykonaj ruch (ruch)
+;     jeżeli ruch = NAPRZÓD: jedź naprzód 70 % przez 500 ms
+;     w przeciwnym razie: obróć (w lewo / w prawo) 60 % przez 300 ms
+;     czekaj 550 ms
+
+.const FORWARD 1
+.const LEFT 2
+.const RIGHT 3
+.const COUNT 6
+
+.list route 100
+
+.func step cmd
+.local s
+    load cmd
+    push FORWARD
+    eq
+    jz turn
+    push 0
+    push 70
+    push 500
+    native motor.runFor
+    push 1
+    push 70
+    push 500
+    native motor.runFor
+    jmp done
+turn:
+    ; s = 1 - 2 * (cmd == LEFT)   ->  left: -1, right: 1
+    push 1
+    push 2
+    load cmd
+    push LEFT
+    eq
+    mul
+    sub
+    store s
+    push 0
+    push 60
+    load s
+    mul
+    push 300
+    native motor.runFor
+    push 1
+    push -60
+    load s
+    mul
+    push 300
+    native motor.runFor
+done:
+    push 550
+    wait
+    push 0
+    ret
+.end
+
+.func record cmd
+    load cmd
+    list_add route
+    push COUNT
+    list_len route
+    native panel.set
+    load cmd
+    call step
+    ret
+.end
+
+.func onForward pressed
+    load pressed
+    jz skip
+    push FORWARD
+    call record
+    pop
+skip:
+    halt
+.end
+
+.func onLeft pressed
+    load pressed
+    jz skip
+    push LEFT
+    call record
+    pop
+skip:
+    halt
+.end
+
+.func onRight pressed
+    load pressed
+    jz skip
+    push RIGHT
+    call record
+    pop
+skip:
+    halt
+.end
+
+.func onPlay pressed
+.local i
+    load pressed
+    jz finish
+    push 1
+    store i
+loop:
+    load i
+    list_len route
+    gt
+    jnz finish
+    load i
+    list_get route
+    call step
+    pop
+    load i
+    push 1
+    add
+    store i
+    jmp loop
+finish:
+    halt
+.end
+
+.func onClear pressed
+    list_clear route
+    push COUNT
+    push 0
+    native panel.set
+    halt
+.end
+
+.on panel 1 onForward
+.on panel 2 onLeft
+.on panel 3 onRight
+.on panel 4 onPlay
+.on panel 5 onClear

@@ -1,0 +1,293 @@
+:root {
+  --bg: #f4f6fb;
+  --panel: #ffffff;
+  --text: #1d2433;
+  --muted: #6b7489;
+  --line: #dde2ee;
+  --accent: #3b7dd8;
+  --ok: #1f9e60;
+  --bad: #d64545;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.logo {
+  font-weight: 700;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.title {
+  font-size: 15px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-width: 180px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+button,
+select {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.run {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: white;
+  font-weight: 600;
+}
+
+button.stop {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: white;
+  font-weight: 600;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+#blockly {
+  flex: 1;
+  min-width: 0;
+}
+
+aside {
+  width: 300px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  padding: 4px 14px 14px;
+}
+
+aside h2 {
+  font-size: 16px;
+  margin: 10px 0 6px;
+}
+
+aside h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 16px 0 6px;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.status.running {
+  color: var(--ok);
+}
+
+.status.error {
+  color: var(--bad);
+}
+
+.problems {
+  font-size: 13px;
+  color: var(--bad);
+  margin-top: 4px;
+}
+
+.problems .warn {
+  color: #a6761d;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 34px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 14px;
+}
+
+.bar {
+  position: relative;
+  height: 14px;
+  background: #eef1f7;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #c3cada;
+}
+
+.bar .fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--accent);
+  transition: all 80ms linear;
+}
+
+.value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sensor {
+  margin: 8px 0;
+  font-size: 14px;
+}
+
+.sensor .head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.sensor input[type="range"] {
+  width: 100%;
+}
+
+.badge {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #eef1f7;
+  color: var(--muted);
+}
+
+.badge.on {
+  background: #dff3e8;
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.touch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.touch button.pressed {
+  background: #dff3e8;
+  border-color: var(--ok);
+}
+
+.console {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  background: #1d2433;
+  color: #d6e2ff;
+  border-radius: 6px;
+  padding: 8px;
+  height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+dialog {
+  border: none;
+  border-radius: 10px;
+  padding: 16px 20px;
+  width: min(760px, 92vw);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
+dialog pre {
+  background: #1d2433;
+  color: #d6e2ff;
+  padding: 12px;
+  border-radius: 6px;
+  max-height: 55vh;
+  overflow: auto;
+  font-size: 13px;
+}
+
+dialog form {
+  text-align: right;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.tabs button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.row input[type="number"] {
+  width: 90px;
+  font: inherit;
+  padding: 4px 6px;
+}
+
+.irset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+
+.irset .row {
+  margin: 6px 0;
+}

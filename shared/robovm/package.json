@@ -1,0 +1,14 @@
+{
+  "name": "@robomaker/robovm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "RoboVM bytecode spec, assembler, reference VM and simulator",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "asm": "node tools/asm.ts",
+    "gen": "node tools/gen-cpp.ts && node tools/gen-vectors.ts",
+    "check": "node tools/gen-cpp.ts --check && node tools/gen-vectors.ts --check"
+  }
+}

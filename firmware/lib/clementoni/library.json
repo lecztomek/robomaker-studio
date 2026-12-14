@@ -1,0 +1,7 @@
+{
+  "name": "clementoni",
+  "version": "0.1.0",
+  "description": "Clementoni RoboMaker PRO BLE packet codecs and motor state (hardware independent)",
+  "frameworks": "*",
+  "platforms": "*"
+}

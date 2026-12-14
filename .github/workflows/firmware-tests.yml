@@ -1,0 +1,16 @@
+name: firmware-tests
+
+on:
+  push:
+    paths: ["firmware/**", "shared/robovm/vectors/**", ".github/workflows/firmware-tests.yml"]
+  pull_request:
+    paths: ["firmware/**", "shared/robovm/vectors/**", ".github/workflows/firmware-tests.yml"]
+
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S firmware/test/native -B build/native
+      - run: cmake --build build/native
+      - run: ctest --test-dir build/native --output-on-failure

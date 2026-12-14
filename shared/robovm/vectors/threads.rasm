@@ -1,0 +1,46 @@
+; Threads, sleeping, broadcast, handler restart, random.
+.message ping
+.global a b pings r
+.func fa
+loop:
+  load a
+  push 1
+  add
+  store a
+  push 30
+  wait
+  load a
+  push 5
+  mod
+  jnz loop
+  broadcast ping
+  jmp loop
+.end
+.func fb
+loop:
+  load b
+  push 1
+  add
+  store b
+  push 1
+  push 100
+  native math.random
+  store r
+  load r
+  native log.value
+  push 70
+  wait
+  jmp loop
+.end
+.func onPing
+  load pings
+  push 1
+  add
+  store pings
+  push 1000
+  wait
+  halt
+.end
+.on start fa
+.on start fb
+.on message ping onPing

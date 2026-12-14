@@ -1,0 +1,116 @@
+; Useless machine – two switches, two arms, a lid.
+;
+; Build:
+;   motor M1, M2  – arm 1, arm 2 (each pushes its own switch back)
+;   motor M3      – opens / closes the lid
+;   IR 1, IR 2    – see switch 1, switch 2 (high reading = switch ON)
+;   touch sensor  – pressed when the arms are back in place
+;
+; Blocks:
+;   kiedy program startuje
+;     powtarzaj zawsze
+;       jeżeli IR 1 > 300: wyłącz przełącznik 1
+;       jeżeli IR 2 > 300: wyłącz przełącznik 2
+;       czekaj 20 ms
+;
+;   funkcja wyłącz przełącznik (n)
+;     silnik M3 moc 60 % przez 400 ms i czekaj          (otwórz pokrywę)
+;     silnik [n] moc 70 %
+;     czekaj aż IR [n] ≤ 300, najwyżej 2 s                (przełącznik OFF)
+;     silnik [n] moc −50 %
+;     czekaj aż [czujnik dotyku naciśnięty], najwyżej 2 s (ramię wróciło)
+;     zatrzymaj silnik [n]
+;     silnik M3 moc −60 % przez 400 ms i czekaj         (zamknij pokrywę)
+
+.const LID 2        ; motor M3
+.const ON 300       ; IR reading above this = switch ON
+.const TIMEOUT 2000
+
+.func main
+loop:
+    push 0
+    native ir.intensity
+    push ON
+    gt
+    jz second
+    push 0
+    call switchOff
+    pop
+second:
+    push 1
+    native ir.intensity
+    push ON
+    gt
+    jz idle
+    push 1
+    call switchOff
+    pop
+idle:
+    push 20
+    wait
+    jmp loop
+.end
+
+; n = 0 or 1: IR sensor n watches switch n, motor n drives arm n.
+.func switchOff n
+.local t0
+    push LID            ; open the lid
+    push 60
+    push 400
+    native motor.runFor
+    push 400
+    wait
+
+    load n              ; arm out ...
+    push 70
+    native motor.run
+    native time.ms
+    store t0
+out:
+    load n              ; ... until the switch is OFF
+    native ir.intensity
+    push ON
+    le
+    jnz back
+    native time.ms      ; or 2 s passed
+    load t0
+    sub
+    push TIMEOUT
+    gt
+    jnz back
+    yield
+    jmp out
+
+back:
+    load n              ; arm back ...
+    push -50
+    native motor.run
+    native time.ms
+    store t0
+home:
+    push 0              ; ... until the touch sensor says it is home
+    native touch.pressed
+    jnz atHome
+    native time.ms      ; or 2 s passed
+    load t0
+    sub
+    push TIMEOUT
+    gt
+    jnz atHome
+    yield
+    jmp home
+atHome:
+    load n
+    native motor.stop
+
+    push LID            ; close the lid
+    push -60
+    push 400
+    native motor.runFor
+    push 400
+    wait
+    push 0
+    ret
+.end
+
+.on start main

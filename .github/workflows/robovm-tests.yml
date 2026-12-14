@@ -1,0 +1,21 @@
+name: robovm-tests
+
+on:
+  push:
+    paths: ["shared/**", "firmware/lib/robovm/**", ".github/workflows/robovm-tests.yml"]
+  pull_request:
+    paths: ["shared/**", "firmware/lib/robovm/**", ".github/workflows/robovm-tests.yml"]
+
+jobs:
+  ts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shared/robovm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm run check   # generated C++ header and parity vectors are up to date

@@ -1,0 +1,6 @@
+program ../examples/obstacle_avoider.rasm
+seed 3
+step 5
+until 1500
+at 100 ir 0 600 0
+at 200 ir 0 0 0
