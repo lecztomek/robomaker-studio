@@ -38,8 +38,8 @@ const MOTOR = [
   ["M3", "2"],
 ];
 const DIR = [
-  ["▶", "1"],
-  ["◀", "-1"],
+  ["↻ obrót w prawo", "1"],
+  ["↺ obrót w lewo", "-1"],
 ];
 
 const hat = (o: object) => ({ nextStatement: null, ...o });

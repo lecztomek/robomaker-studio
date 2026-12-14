@@ -23,7 +23,7 @@ export class CloudUi {
   private lastSaved = "";
   private timer = 0;
   private active: string | null = null;
-  private tab: "mine" | "gallery" = "mine";
+  private tab: "mine" | "gallery" | "robots" = "mine";
 
   constructor(ed: Editor) {
     this.ed = ed;
@@ -31,7 +31,7 @@ export class CloudUi {
     $("projectsBtn").addEventListener("click", () => this.openDialog());
     document.querySelectorAll<HTMLButtonElement>("#projectsDialog .ptabs button").forEach((b) =>
       b.addEventListener("click", () => {
-        this.tab = b.dataset.ptab as "mine" | "gallery";
+        this.tab = b.dataset.ptab as "mine" | "gallery" | "robots";
         this.renderList();
       }),
     );
@@ -114,6 +114,7 @@ export class CloudUi {
     try {
       await cloud.saveProject(c.id, c.title, c.data, this.ed.program());
       this.lastSaved = snap;
+      if (c.id === this.active) await cloud.pushActive(c.id); // robot downloads the new version
       this.status("saved");
     } catch (e) {
       this.status("error", (e as Error).message);
@@ -143,6 +144,7 @@ export class CloudUi {
     box.innerHTML = `<p class="muted">Wczytuję…</p>`;
     try {
       if (this.tab === "mine") await this.renderMine(box);
+      else if (this.tab === "robots") await this.renderRobots(box);
       else await this.renderGallery(box);
     } catch (e) {
       box.innerHTML = `<p class="muted">⚠ ${esc((e as Error).message)}</p>`;
@@ -195,6 +197,69 @@ export class CloudUi {
         await cloud.deleteProject(p.id);
         if (p.id === this.active) await this.makeActive(null);
         if (p.id === cur) this.ed.setId(undefined), this.status("local");
+        this.renderList();
+      });
+      box.append(row);
+    }
+  }
+
+  private async renderRobots(box: HTMLElement) {
+    if (!cloud.currentUser()) {
+      box.innerHTML = `<p class="muted">Zaloguj się przez Google, żeby połączyć robota z kontem.</p>`;
+      return;
+    }
+    const list = await cloud.listDevices();
+    box.innerHTML = `
+      <form class="pair">
+        <b>Połącz nowego robota</b>
+        <p class="muted">Włącz robota, połącz telefon lub komputer z jego WiFi <i>RoboMaker-…</i>
+          (albo otwórz <i>robomaker.local</i>) i przepisz kod ze strony robota.</p>
+        <input name="code" placeholder="Kod, np. ABC-123" maxlength="7" autocomplete="off" required>
+        <input name="name" placeholder="Nazwa robota" value="Mój robot" required>
+        <button>🔗 Połącz</button>
+        <span class="perr"></span>
+      </form>`;
+    const form = box.querySelector("form")!;
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(form);
+      const err = form.querySelector(".perr")!;
+      const code = cloud.normalizeCode(String(f.get("code")));
+      if (!code) return void (err.textContent = "Kod ma 6 znaków, np. ABC-123.");
+      err.textContent = "Łączę…";
+      try {
+        await cloud.claimDevice(code, String(f.get("name")).trim() || "Robot", this.active);
+        this.renderList();
+      } catch (e) {
+        err.textContent = (e as Error).message;
+      }
+    });
+    if (!list.length) box.insertAdjacentHTML("beforeend", `<p class="muted">Nie masz jeszcze połączonych robotów.</p>`);
+    const titles = new Map((await cloud.listProjects()).map((p) => [p.id, p.title]));
+    for (const d of list) {
+      const online = d.lastSeen && Date.now() - d.lastSeen.getTime() < 6 * 60_000;
+      const row = document.createElement("div");
+      row.className = "prow";
+      row.innerHTML = `
+        <div class="pinfo">
+          <b>🤖 ${esc(d.name)}</b>
+          <span class="badge ${online ? "active" : ""}">${online ? "● online" : "offline"}</span>
+          <small>${d.lastSeen ? "widziany " + when(d.lastSeen) : "jeszcze się nie zgłosił"}</small>
+          <p>Program: ${d.activeProject ? esc(titles.get(d.activeProject) ?? "(usunięty projekt)") : "— ustaw ⭐ aktywny projekt"}</p>
+        </div>
+        <div class="pactions">
+          <button data-a="rename">✏ Nazwa</button>
+          <button data-a="unpair" class="danger" title="Odłącz od konta">Odłącz</button>
+        </div>`;
+      row.querySelector('[data-a="rename"]')!.addEventListener("click", async () => {
+        const name = prompt("Nowa nazwa robota:", d.name);
+        if (!name) return;
+        await cloud.renameDevice(d.id, name);
+        this.renderList();
+      });
+      row.querySelector('[data-a="unpair"]')!.addEventListener("click", async () => {
+        if (!confirm(`Odłączyć „${d.name}” od konta? Robot pokaże nowy kod parowania.`)) return;
+        await cloud.unpairDevice(d.id);
         this.renderList();
       });
       box.append(row);

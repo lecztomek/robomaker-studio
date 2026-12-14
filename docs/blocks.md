@@ -7,7 +7,7 @@ Status: agreed direction, details may still change.
 - **One level ("Konstruktor")** – no beginner/advanced modes.
 - **Hardware is named by its port** – `M1`, `IR 1`, `dotyk`. No part naming
   wizard.
-- **Kid language:** direction as arrows ▶ / ◀, power in %, time in seconds
+- **Kid language:** direction as "↻ obrót w prawo / ↺ obrót w lewo" (clockwise / counter-clockwise, seen from the motor shaft – to confirm on the robot), power in %, time in seconds
   (fractions allowed: `0.4 s`), sensors as yes/no questions.
 - **Hidden safety:** every `aż` (until) block has an invisible time limit
   (default 5 s); a stopped program stops all motors.
@@ -19,7 +19,7 @@ Status: agreed direction, details may still change.
 | Category | Blocks |
 |---|---|
 | Events | `kiedy start` · `kiedy [IR 1] zobaczy coś / przestanie widzieć` · `kiedy dotyk naciśnięty / puszczony` · panel events (below) · `kiedy dostanę wiadomość [..]` |
-| Motors | `silnik [M1] [▶/◀] [50] %` (starts, does not wait) · `silnik [M1] [▶/◀] [50] % przez [1] s` (waits) · `silnik [M1] [▶/◀] [50] % aż ⟨⟩` (waits) · `zatrzymaj [M1 / wszystkie]` |
+| Motors | `silnik [M1] [↻ w prawo/↺ w lewo] [50] %` (starts, does not wait) · `silnik [M1] [↻ w prawo/↺ w lewo] [50] % przez [1] s` (waits) · `silnik [M1] [↻ w prawo/↺ w lewo] [50] % aż ⟨⟩` (waits) · `zatrzymaj [M1 / wszystkie]` |
 | Sensors | `⟨[IR 1] widzi coś⟩` · `⟨dotyk naciśnięty⟩` · `(jasność [IR 1])` 0–100 · `(czas)` |
 | Control | `czekaj [1] s` · `czekaj aż ⟨⟩` · `powtarzaj [10]` · `powtarzaj zawsze` · `powtarzaj aż ⟨⟩` · `jeżeli / inaczej` · `zatrzymaj program` |
 | Numbers & logic | `+ − × ÷`, comparisons, `i / lub / nie`, `losowa od [1] do [6]`, rounding |
@@ -32,8 +32,8 @@ Several motors at the same time: start them with the non-waiting block, then
 `czekaj`, then `zatrzymaj`:
 
 ```
-silnik [M1] ▶ 50 %
-silnik [M2] ▶ 50 %
+silnik [M1] ↻ obrót w prawo 50 %
+silnik [M2] ↻ obrót w prawo 50 %
 czekaj 1 s
 zatrzymaj [wszystkie]
 ```
@@ -78,8 +78,8 @@ Useless machine:
 
 ```
 kiedy [IR 1] zobaczy coś
-  silnik [M3] ▶ 60 % przez 0.4 s
-  silnik [M1] ▶ 70 % aż ⟨nie [IR 1] widzi coś⟩
+  silnik [M3] ↻ obrót w prawo 60 % przez 0.4 s
+  silnik [M1] ↻ obrót w prawo 70 % aż ⟨nie [IR 1] widzi coś⟩
   silnik [M1] ◀ 50 % aż ⟨dotyk naciśnięty⟩
   silnik [M3] ◀ 60 % przez 0.4 s
 ```
@@ -90,22 +90,22 @@ Line follower:
 kiedy start
   powtarzaj zawsze
     jeżeli ⟨[IR 1] widzi coś⟩
-      silnik [M1] ▶ 20 %
-      silnik [M2] ▶ 50 %
+      silnik [M1] ↻ obrót w prawo 20 %
+      silnik [M2] ↻ obrót w prawo 50 %
     inaczej jeżeli ⟨[IR 2] widzi coś⟩
-      silnik [M1] ▶ 50 %
-      silnik [M2] ▶ 20 %
+      silnik [M1] ↻ obrót w prawo 50 %
+      silnik [M2] ↻ obrót w prawo 20 %
     inaczej
-      silnik [M1] ▶ 50 %
-      silnik [M2] ▶ 50 %
+      silnik [M1] ↻ obrót w prawo 50 %
+      silnik [M2] ↻ obrót w prawo 50 %
 ```
 
 RC car (panel buttons with arrow keys):
 
 ```
 kiedy [▲] naciśnięty            kiedy [◀] naciśnięty
-  silnik [M1] ▶ 60 %              silnik [M1] ◀ 40 %
-  silnik [M2] ▶ 60 %              silnik [M2] ▶ 40 %
+  silnik [M1] ↻ obrót w prawo 60 %              silnik [M1] ◀ 40 %
+  silnik [M2] ↻ obrót w prawo 60 %              silnik [M2] ↻ obrót w prawo 40 %
 
 kiedy [▲] puszczony             kiedy [◀] puszczony
   zatrzymaj [wszystkie]           zatrzymaj [wszystkie]
@@ -115,6 +115,6 @@ Speed from a slider:
 
 ```
 kiedy [▲] naciśnięty
-  silnik [M1] ▶ (wartość [Prędkość]) %
-  silnik [M2] ▶ (wartość [Prędkość]) %
+  silnik [M1] ↻ obrót w prawo (wartość [Prędkość]) %
+  silnik [M2] ↻ obrót w prawo (wartość [Prędkość]) %
 ```
