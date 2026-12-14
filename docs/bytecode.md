@@ -159,6 +159,7 @@ All examples are in `shared/robovm/examples` and run in the simulator tests.
 | `rc_car` | user panel: joystick + button | 82 B |
 | `learn_route` | lists, recording and replay | 230 B |
 | `reaction_game` | sound, touch, timing, panel output | 103 B |
+| `useless_machine` | 3 motors, IR as switch detectors, touch as home sensor, timeouts | 172 B |
 
 ### Line follower
 

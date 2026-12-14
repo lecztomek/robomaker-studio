@@ -385,41 +385,40 @@ test("example: reaction game measures time to touch", () => {
   assert.equal(host.panel.get(2), 250);
 });
 
-test("example: useless machine switches itself off", () => {
-  const { vm, host, g } = boot(example("useless_machine"), 5);
-  // Mechanics: arm position 0 (home) .. 100 (hits the lever).
-  let arm = 0;
-  let lever = false;
+test("example: useless machine switches both switches off", () => {
+  const { vm, host } = boot(example("useless_machine"));
+  // Mechanics: arm position 0 (home) .. 100 (hits its switch), lid 0..100.
+  const arm = [0, 0];
+  const sw = [false, false];
+  let lid = 0;
+  let maxLidWhileArmOut = 100;
   const sim = (ms: number) => {
     for (let i = 0; i < ms; i++) {
       host.now++;
-      arm = Math.max(0, Math.min(100, arm + host.power(0) * 0.002));
-      if (arm >= 100) lever = false; // arm pushed the lever back
-      host.touch[0] = lever;
-      host.irOn[0] = arm < 3 ? 500 : 0;
+      lid = Math.max(0, Math.min(100, lid + host.power(2) * 0.004));
+      for (const n of [0, 1]) {
+        arm[n] = Math.max(0, Math.min(100, arm[n] + host.power(n) * 0.002));
+        if (arm[n] >= 100) sw[n] = false;
+        host.irOn[n] = sw[n] ? 500 : 0;
+        if (arm[n] > 3) maxLidWhileArmOut = Math.min(maxLidWhileArmOut, lid);
+      }
+      host.touch[0] = arm[0] < 3 && arm[1] < 3;
       vm.tick(host.now);
     }
   };
-  host.irOn[0] = 500;
   sim(100);
-  for (let round = 1; round <= 7; round++) {
-    lever = true;
-    sim(6000);
-    assert.equal(lever, false, `round ${round}: lever still on`);
-    assert.ok(arm < 3, `round ${round}: arm not home`);
-    assert.equal(host.power(0), 0);
-  }
-  assert.equal(g("presses"), 7);
-  assert.ok(host.callsOf("sound.play").length >= 1); // got angry
-  assert.equal(vm.state, "running");
-});
-
-test("example: useless machine does nothing if you switch off first", () => {
-  const { vm, host } = boot(example("useless_machine"), 1);
-  host.irOn[0] = 500;
-  host.touch[0] = true;
-  for (let t = 1; t <= 50; t++) vm.tick((host.now = t));
-  host.touch[0] = false; // human gives up quickly
-  for (let t = 51; t <= 3000; t++) vm.tick((host.now = t));
-  assert.equal(host.callsOf("motor.run").length + host.callsOf("motor.runFor").length, 0);
+  sw[0] = true; // human flips switch 1
+  sim(4000);
+  assert.deepEqual(sw, [false, false]);
+  sw[1] = true; // switch 2
+  sim(4000);
+  assert.deepEqual(sw, [false, false]);
+  sw[0] = sw[1] = true; // both at once
+  sim(8000);
+  assert.deepEqual(sw, [false, false]);
+  assert.ok(arm[0] < 3 && arm[1] < 3, "arms home");
+  assert.equal(lid, 0, "lid closed");
+  assert.ok(maxLidWhileArmOut > 90, "arm never moves with the lid closed");
+  assert.deepEqual([host.power(0), host.power(1), host.power(2)], [0, 0, 0]);
+  assert.equal(host.callsOf("motor.runFor").length, 8); // 4 x open + close
 });
