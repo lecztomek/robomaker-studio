@@ -14,7 +14,8 @@
   "dependencies": {
     "blockly": "^13.5.1",
     "esp-web-tools": "^10.5.2",
-    "firebase": "^12.19.0"
+    "firebase": "^12.19.0",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

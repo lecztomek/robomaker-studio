@@ -4,6 +4,9 @@
 #include <time.h>
 
 #include "config.h"
+#include "wifi_portal.h"
+
+extern WifiPortal Portal;
 #include "pair_code.h"
 #include "panelcore.h"
 
@@ -288,9 +291,14 @@ void DeviceSync::downloadDeployment(const cloudutil::DeviceDoc& d) {
 }
 
 void DeviceSync::heartbeatIfDue() {
+  // Report a new local IP at once: the web shows the panel link / QR with it.
+  String ip = WiFi.localIP().toString();
+  if (ip != reportedIp_) heartbeatDue_ = true;
   if (!heartbeatDue_ && !reached(millis(), nextHeartbeatMs_)) return;
   ProgramMeta m = store_->meta();
-  auto r = fb_.heartbeat(FW_VERSION, VM_VERSION, m.valid ? m.projectId.c_str() : "", m.valid ? m.revision : 0);
+  auto r = fb_.heartbeat(FW_VERSION, VM_VERSION, m.valid ? m.projectId.c_str() : "", m.valid ? m.revision : 0,
+                         ip.c_str(), Portal.apName().c_str());
+  if (r == FirebaseClient::Result::Ok) reportedIp_ = ip;
   if (r == FirebaseClient::Result::Ok) {
     heartbeatDue_ = false;
     nextHeartbeatMs_ = millis() + kHeartbeatMs;

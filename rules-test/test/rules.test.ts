@@ -112,7 +112,7 @@ test("deploy: owner writes the snapshot, robot cannot change it", async () => {
 
 test("device updates: robot only heartbeat fields, owner only name/active", async () => {
   await pairRobot();
-  await assertSucceeds(updateDoc(doc(robot(), "devices/robot1"), { lastSeen: serverTimestamp(), fw: "0.1", vmVersion: 1, loadedProject: "p1", loadedRevision: 3 }));
+  await assertSucceeds(updateDoc(doc(robot(), "devices/robot1"), { lastSeen: serverTimestamp(), fw: "0.1", vmVersion: 1, loadedProject: "p1", loadedRevision: 3, localIp: "192.168.1.5", apName: "RoboMaker-AB12" }));
   await assertFails(updateDoc(doc(robot(), "devices/robot1"), { owner: "robot1" }));
   await assertFails(updateDoc(doc(robot(), "devices/robot1"), { deployRev: 5 }));
   await assertSucceeds(updateDoc(doc(alice(), "devices/robot1"), { name: "Auto" }));

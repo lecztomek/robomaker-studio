@@ -142,7 +142,8 @@ std::string buildPairingCommit(const char* projectId, const char* uid, const cha
 }
 
 std::string buildHeartbeatCommit(const char* projectId, const char* uid, const char* fw,
-                                 int vmVersion, const char* loadedProject, int64_t loadedRevision) {
+                                 int vmVersion, const char* loadedProject, int64_t loadedRevision,
+                                 const char* localIp, const char* apName) {
   JsonDocument doc;
   JsonObject w = doc["writes"].add<JsonObject>();
   JsonObject u = w["update"].to<JsonObject>();
@@ -152,11 +153,15 @@ std::string buildHeartbeatCommit(const char* projectId, const char* uid, const c
   f["vmVersion"]["integerValue"] = std::to_string(vmVersion);
   f["loadedProject"]["stringValue"] = loadedProject ? loadedProject : "";
   f["loadedRevision"]["integerValue"] = std::to_string((long long)loadedRevision);
+  f["localIp"]["stringValue"] = localIp ? localIp : "";  // for the panel link / QR on the web
+  f["apName"]["stringValue"] = apName ? apName : "";
   JsonArray mask = w["updateMask"]["fieldPaths"].to<JsonArray>();
   mask.add("fw");
   mask.add("vmVersion");
   mask.add("loadedProject");
   mask.add("loadedRevision");
+  mask.add("localIp");
+  mask.add("apName");
   w["currentDocument"]["exists"] = true;
   JsonObject t = w["updateTransforms"].add<JsonObject>();
   t["fieldPath"] = "lastSeen";

@@ -46,6 +46,7 @@ std::string parseErrorMessage(const char* json, size_t len);
 // documents:commit bodies
 std::string buildPairingCommit(const char* projectId, const char* uid, const char* code);
 std::string buildHeartbeatCommit(const char* projectId, const char* uid, const char* fw,
-                                 int vmVersion, const char* loadedProject, int64_t loadedRevision);
+                                 int vmVersion, const char* loadedProject, int64_t loadedRevision,
+                                 const char* localIp = "", const char* apName = "");
 
 }  // namespace cloudutil

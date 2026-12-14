@@ -49,6 +49,7 @@ class DeviceSync {
   uint32_t nextActionMs_ = 0;
   uint32_t nextHeartbeatMs_ = 0;
   bool heartbeatDue_ = true;
+  String reportedIp_;
   uint8_t failures_ = 0;
   int64_t rejectedDeployRev_ = -1;  // a deployRev that failed verification
 };

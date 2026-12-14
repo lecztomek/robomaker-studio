@@ -482,3 +482,11 @@ details.flasher ol { padding-left: 20px; line-height: 1.5; }
 #deployList label.prow { cursor: pointer; }
 #deployList .pinfo { flex-direction: column; align-items: flex-start; }
 .row-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.qrgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.qrgrid section { border: 1px solid #e1e5ee; border-radius: 10px; padding: 12px 14px; }
+.qrgrid h3 { margin: 0 0 8px; }
+.qrgrid ol { padding-left: 20px; margin: 0; }
+.qrgrid li { margin-bottom: 10px; }
+.qr { width: 180px; margin: 6px 0; }
+.qr.small { width: 130px; }
+.qr svg { width: 100%; height: auto; display: block; }

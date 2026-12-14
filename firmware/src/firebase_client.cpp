@@ -167,9 +167,10 @@ FirebaseClient::Result FirebaseClient::getDeployment(cloudutil::DeploymentDoc& o
 }
 
 FirebaseClient::Result FirebaseClient::heartbeat(const char* fw, int vmVersion, const char* loadedProject,
-                                                 int64_t loadedRevision) {
+                                                 int64_t loadedRevision, const char* localIp,
+                                                 const char* apName) {
   std::string b = cloudutil::buildHeartbeatCommit(kFirebaseProject, uid_.c_str(), fw, vmVersion,
-                                                  loadedProject, loadedRevision);
+                                                  loadedProject, loadedRevision, localIp, apName);
   String body = b.c_str(), resp;
   String url = String("https://firestore.googleapis.com/v1/projects/") + kFirebaseProject +
                "/databases/(default)/documents:commit";
