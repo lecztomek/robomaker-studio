@@ -5,12 +5,15 @@ import type { WorkspaceJson } from "../src/compiler.ts";
 import { EXAMPLES } from "../src/examples.ts";
 import { DEFAULT_SETTINGS } from "../src/settings.ts";
 import { RoboVM } from "../../shared/robovm/src/vm.ts";
-import { SimHost } from "../../shared/robovm/src/sim.ts";
+import { SimHost, panelInput } from "../../shared/robovm/src/sim.ts";
+import type { Panel } from "../src/panel/model.ts";
+import { initialValue } from "../src/panel/model.ts";
 
-function run(ws: WorkspaceJson) {
-  const c = compile(ws, DEFAULT_SETTINGS);
+function run(ws: WorkspaceJson, panel?: Panel) {
+  const c = compile(ws, DEFAULT_SETTINGS, panel);
   assert.deepEqual(c.errors, [], c.asm);
   const host = new SimHost();
+  for (const w of panel?.widgets ?? []) host.panel.set(w.id, initialValue(w));
   const vm = new RoboVM(c.result!.program, host, 3);
   vm.start(0);
   vm.tick(0);
@@ -25,10 +28,11 @@ function run(ws: WorkspaceJson) {
 }
 
 const example = (title: string) => EXAMPLES.find((e) => e.title === title)!.blocks;
+const examplePanel = (title: string) => EXAMPLES.find((e) => e.title === title)!.panel;
 
 test("all examples compile", () => {
   for (const e of EXAMPLES) {
-    const c = compile(e.blocks, DEFAULT_SETTINGS);
+    const c = compile(e.blocks, DEFAULT_SETTINGS, e.panel);
     assert.deepEqual(c.errors, [], `${e.title}\n${c.asm}`);
   }
 });
@@ -166,4 +170,63 @@ test("messages start their handlers", () => {
     },
   });
   assert.deepEqual(host.log, ["7"]);
+});
+
+test("RC car: panel buttons drive, release stops, slider sets speed", () => {
+  const { vm, host, step } = run(example("Samochód RC"), examplePanel("Samochód RC"));
+  panelInput(vm, host, 0, 1); // ▲ pressed
+  step(5);
+  assert.deepEqual(host.motorPower.slice(0, 2), [60, 60]);
+  panelInput(vm, host, 0, 0); // released
+  step(5);
+  assert.deepEqual(host.motorPower.slice(0, 2), [0, 0]);
+  panelInput(vm, host, 5, 90); // speed slider
+  panelInput(vm, host, 3, 1); // ▼
+  step(5);
+  assert.deepEqual(host.motorPower.slice(0, 2), [-90, -90]);
+  panelInput(vm, host, 3, 0);
+  panelInput(vm, host, 1, 1); // ◀
+  step(5);
+  assert.deepEqual(host.motorPower.slice(0, 2), [-40, 40]);
+  panelInput(vm, host, 4, 1); // horn
+  step(5);
+  assert.equal(host.callsOf("sound.play").length, 1);
+});
+
+test("panel outputs: lamp and display", () => {
+  const panel: Panel = {
+    cols: 12,
+    rows: 7,
+    widgets: [
+      { id: 3, type: "lamp", label: "L", x: 0, y: 0, w: 2, h: 1 },
+      { id: 4, type: "display", label: "D", x: 2, y: 0, w: 3, h: 1 },
+    ],
+  };
+  const { host, step } = run(
+    {
+      blocks: {
+        blocks: [
+          {
+            type: "rm_on_start",
+            next: {
+              block: {
+                type: "rm_lamp",
+                fields: { WIDGET: "3", STATE: "1" },
+                next: { block: { type: "rm_display", fields: { WIDGET: "4" }, inputs: { VALUE: { shadow: { type: "math_number", fields: { NUM: 12.5 } } } } } },
+              },
+            },
+          },
+        ],
+      },
+    },
+    panel,
+  );
+  step(2);
+  assert.equal(host.panel.get(3), 1);
+  assert.equal(host.panel.get(4), 12.5);
+});
+
+test("a block pointing at a removed widget is a clear error", () => {
+  const c = compile({ blocks: { blocks: [{ type: "rm_on_button", fields: { WIDGET: "9", EDGE: "ON" } }] } }, DEFAULT_SETTINGS);
+  assert.match(c.errors[0], /element panelu/);
 });

@@ -19,12 +19,30 @@
       <button id="showSettings">Czujniki</button>
     </header>
     <main>
-      <div id="blockly"></div>
+      <div class="workarea">
+        <nav class="maintabs">
+          <button data-view="program" class="active">🧩 Program</button>
+          <button data-view="panel">🎛 Panel</button>
+        </nav>
+        <div id="blockly"></div>
+        <div id="designer" hidden>
+          <div class="designer-canvas"><div id="designerGrid"></div></div>
+          <div class="designer-side">
+            <h3>Dodaj</h3>
+            <div id="palette" class="palette"></div>
+            <h3>Wybrany element</h3>
+            <div id="props"></div>
+          </div>
+        </div>
+      </div>
       <aside id="sim">
         <section>
           <h2>Symulator</h2>
           <div id="status" class="status">Zatrzymany</div>
           <div id="problems" class="problems"></div>
+        </section>
+        <section>
+          <button id="openPanel" class="wide">🎛 Otwórz panel sterowania</button>
         </section>
         <section>
           <h3>Silniki</h3>
@@ -44,6 +62,15 @@
         </section>
       </aside>
     </main>
+
+    <dialog id="liveDialog" class="live">
+      <div class="live-head">
+        <b id="liveTitle">Panel</b>
+        <span class="hint">tak będzie wyglądał na telefonie · działają też klawisze</span>
+        <button id="closePanel" aria-label="Zamknij">✕</button>
+      </div>
+      <div id="liveGrid"></div>
+    </dialog>
 
     <dialog id="codeDialog">
       <h2>Kod dla robota</h2>

@@ -8,5 +8,5 @@
 | 4 | Firebase: accounts, my projects, gallery, device pairing (docs/projects.md) | no |
 | 5 | `ble-probe` firmware: GATT dump + serial commands, run hardware checklist | yes |
 | 6 | Full firmware: BLE transport, HAL, VM, project download, LittleFS cache | yes |
-| 7 | Panels: designer, ESP-served renderer, WebSocket bridge | partly |
+| 7 | Panels: ✅ designer + live panel in the simulator; ESP-served renderer, WebSocket bridge | partly |
 | 8 | Calibrated motion blocks, multiple controllers, extra electronics, camera, challenges | yes |
