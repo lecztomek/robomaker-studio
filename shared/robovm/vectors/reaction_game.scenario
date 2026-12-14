@@ -1,0 +1,6 @@
+program ../examples/reaction_game.rasm
+seed 7
+step 5
+until 9000
+at 4500 touch 0 1
+at 4600 touch 0 0

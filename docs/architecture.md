@@ -70,6 +70,7 @@ and works without internet.
 - Hardware access only through native calls into the HAL.
 - Versioned bytecode header; the ESP rejects unsupported versions.
 - Opcode/native tables generated from one spec in `shared/` for C++ and TS.
+- Full spec and examples: `docs/bytecode.md`.
 - Inspired by MicroBlocks and DeviceScript; neither is used directly
   (we need our own BLE driver, panels and Firebase integration).
 

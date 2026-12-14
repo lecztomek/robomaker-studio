@@ -1,0 +1,72 @@
+; Reaction game – after a random delay the robot beeps; press the touch
+; sensor as fast as you can. Panel shows the last and the best time.
+;
+; Blocks:
+;   kiedy program startuje
+;     powtarzaj zawsze
+;       czekaj losowo 1000..4000 ms
+;       zagraj dźwięk 0
+;       ustaw [start] na (czas ms)
+;       czekaj aż [czujnik dotyku naciśnięty]
+;       ustaw [wynik] na (czas ms − start)
+;       pokaż [wynik] na [Ostatni]
+;       jeżeli najlepszy = 0 lub wynik < najlepszy
+;         ustaw [najlepszy] na [wynik]; pokaż na [Najlepszy]
+;       czekaj 2000 ms
+
+.const LAST 1
+.const BEST 2
+
+.global best
+
+.func main
+.local t0 reaction
+round:
+    push 1000
+    push 4000
+    native math.random
+    wait
+
+    push 0
+    push 0
+    push 0
+    native sound.play
+    native time.ms
+    store t0
+
+waitPress:
+    push 0
+    native touch.pressed
+    jnz pressed
+    yield
+    jmp waitPress
+
+pressed:
+    native time.ms
+    load t0
+    sub
+    store reaction
+    push LAST
+    load reaction
+    native panel.set
+
+    load best
+    push 0
+    eq
+    load reaction
+    load best
+    lt
+    or
+    jz skipBest
+    load reaction
+    store best
+    push BEST
+    load best
+    native panel.set
+skipBest:
+    push 2000
+    wait
+    jmp round
+.end
+
+.on start main

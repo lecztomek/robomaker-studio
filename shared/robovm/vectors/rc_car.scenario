@@ -1,0 +1,8 @@
+program ../examples/rc_car.rasm
+step 10
+until 200
+at 20 panel 2 80
+at 40 panel 1 -25.5
+at 60 panel 3 1
+at 80 panel 3 0
+at 100 panel 2 0

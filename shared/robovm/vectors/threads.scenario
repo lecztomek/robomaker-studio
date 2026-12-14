@@ -1,0 +1,4 @@
+program threads.rasm
+seed 99
+step 7
+until 700

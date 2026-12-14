@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "magic": "RBVM",
+  "limits": {
+    "stackSize": 64,
+    "callDepth": 16,
+    "threads": 8,
+    "slice": 100,
+    "globals": 256,
+    "listElements": 2048,
+    "codeSize": 65535
+  },
+  "events": [
+    { "code": 0, "name": "start", "doc": "Program start. Param ignored." },
+    { "code": 1, "name": "panel", "doc": "Panel widget changed or pressed. Param = widget id, value = widget value." },
+    { "code": 2, "name": "message", "doc": "Message sent by BROADCAST. Param = message id." }
+  ],
+  "errors": [
+    { "code": 1, "name": "STACK_OVERFLOW" },
+    { "code": 2, "name": "STACK_UNDERFLOW" },
+    { "code": 3, "name": "CALL_DEPTH" },
+    { "code": 4, "name": "BAD_OPCODE" }
+  ],
+  "opcodes": [
+    { "code": 0, "name": "NOP", "operands": [], "pops": 0, "pushes": 0, "doc": "Do nothing." },
+    { "code": 1, "name": "HALT", "operands": [], "pops": 0, "pushes": 0, "doc": "End the current thread." },
+    { "code": 2, "name": "STOP_ALL", "operands": [], "pops": 0, "pushes": 0, "doc": "End the whole program; motors stop." },
+    { "code": 3, "name": "YIELD", "operands": [], "pops": 0, "pushes": 0, "doc": "Give the rest of this tick to other threads." },
+    { "code": 4, "name": "WAIT", "operands": [], "pops": 1, "pushes": 0, "doc": "Sleep for ms (popped). Values <= 0 just yield." },
+
+    { "code": 16, "name": "PUSH_I8", "operands": ["i8"], "pops": 0, "pushes": 1, "doc": "Push a small integer." },
+    { "code": 17, "name": "PUSH_I16", "operands": ["i16"], "pops": 0, "pushes": 1, "doc": "Push an integer." },
+    { "code": 18, "name": "PUSH_F32", "operands": ["f32"], "pops": 0, "pushes": 1, "doc": "Push a number." },
+    { "code": 19, "name": "POP", "operands": [], "pops": 1, "pushes": 0, "doc": "Drop top of stack." },
+    { "code": 20, "name": "DUP", "operands": [], "pops": 1, "pushes": 2, "doc": "Duplicate top of stack." },
+
+    { "code": 32, "name": "LOAD_G", "operands": ["global"], "pops": 0, "pushes": 1, "doc": "Push a global variable." },
+    { "code": 33, "name": "STORE_G", "operands": ["global"], "pops": 1, "pushes": 0, "doc": "Pop into a global variable." },
+    { "code": 34, "name": "LOAD_L", "operands": ["local"], "pops": 0, "pushes": 1, "doc": "Push a local variable or argument." },
+    { "code": 35, "name": "STORE_L", "operands": ["local"], "pops": 1, "pushes": 0, "doc": "Pop into a local variable or argument." },
+
+    { "code": 40, "name": "LIST_GET", "operands": ["list"], "pops": 1, "pushes": 1, "doc": "index -> item. 1-based; out of range gives 0." },
+    { "code": 41, "name": "LIST_SET", "operands": ["list"], "pops": 2, "pushes": 0, "doc": "index, value ->. 1-based; out of range is ignored." },
+    { "code": 42, "name": "LIST_LEN", "operands": ["list"], "pops": 0, "pushes": 1, "doc": "Push list length." },
+    { "code": 43, "name": "LIST_ADD", "operands": ["list"], "pops": 1, "pushes": 0, "doc": "Append value; ignored when the list is full." },
+    { "code": 44, "name": "LIST_CLEAR", "operands": ["list"], "pops": 0, "pushes": 0, "doc": "Remove all items." },
+
+    { "code": 48, "name": "ADD", "operands": [], "pops": 2, "pushes": 1, "doc": "a + b" },
+    { "code": 49, "name": "SUB", "operands": [], "pops": 2, "pushes": 1, "doc": "a - b" },
+    { "code": 50, "name": "MUL", "operands": [], "pops": 2, "pushes": 1, "doc": "a * b" },
+    { "code": 51, "name": "DIV", "operands": [], "pops": 2, "pushes": 1, "doc": "a / b; division by zero gives 0." },
+    { "code": 52, "name": "MOD", "operands": [], "pops": 2, "pushes": 1, "doc": "a mod b, result has the sign of b; b = 0 gives 0." },
+    { "code": 53, "name": "NEG", "operands": [], "pops": 1, "pushes": 1, "doc": "-a" },
+
+    { "code": 56, "name": "EQ", "operands": [], "pops": 2, "pushes": 1, "doc": "a == b -> 1/0" },
+    { "code": 57, "name": "NE", "operands": [], "pops": 2, "pushes": 1, "doc": "a != b -> 1/0" },
+    { "code": 58, "name": "LT", "operands": [], "pops": 2, "pushes": 1, "doc": "a < b -> 1/0" },
+    { "code": 59, "name": "LE", "operands": [], "pops": 2, "pushes": 1, "doc": "a <= b -> 1/0" },
+    { "code": 60, "name": "GT", "operands": [], "pops": 2, "pushes": 1, "doc": "a > b -> 1/0" },
+    { "code": 61, "name": "GE", "operands": [], "pops": 2, "pushes": 1, "doc": "a >= b -> 1/0" },
+
+    { "code": 64, "name": "NOT", "operands": [], "pops": 1, "pushes": 1, "doc": "1 if a is 0, else 0." },
+    { "code": 65, "name": "AND", "operands": [], "pops": 2, "pushes": 1, "doc": "1 if both non-zero." },
+    { "code": 66, "name": "OR", "operands": [], "pops": 2, "pushes": 1, "doc": "1 if any non-zero." },
+
+    { "code": 72, "name": "JMP", "operands": ["target"], "pops": 0, "pushes": 0, "doc": "Jump." },
+    { "code": 73, "name": "JZ", "operands": ["target"], "pops": 1, "pushes": 0, "doc": "Jump if popped value is 0." },
+    { "code": 74, "name": "JNZ", "operands": ["target"], "pops": 1, "pushes": 0, "doc": "Jump if popped value is not 0." },
+
+    { "code": 80, "name": "CALL", "operands": ["func"], "pops": -1, "pushes": 1, "doc": "Call a function; pops its arguments, pushes its result." },
+    { "code": 81, "name": "RET", "operands": [], "pops": 1, "pushes": 0, "doc": "Return the popped value to the caller." },
+
+    { "code": 88, "name": "NATIVE", "operands": ["native"], "pops": -1, "pushes": -1, "doc": "Call a native function; pops its arguments, pushes a result if it returns one." },
+    { "code": 96, "name": "BROADCAST", "operands": ["u8"], "pops": 0, "pushes": 0, "doc": "Start the handlers of message id." }
+  ],
+  "natives": [
+    { "id": 0,  "name": "motor.run",     "host": true,  "args": ["motor", "power"], "returns": false, "doc": "Run until changed. power -100..100 %, sign = direction, 0 = brake." },
+    { "id": 1,  "name": "motor.runFor",  "host": true,  "args": ["motor", "power", "ms"], "returns": false, "doc": "Run for ms, does not wait." },
+    { "id": 2,  "name": "motor.stop",    "host": true,  "args": ["motor"], "returns": false, "doc": "Brake one motor." },
+    { "id": 3,  "name": "motor.stopAll", "host": true,  "args": [], "returns": false, "doc": "Brake all motors on all controllers." },
+    { "id": 4,  "name": "ir.intensity",  "host": true,  "args": ["sensor"], "returns": true, "doc": "Ambient-corrected IR reading (on - off)." },
+    { "id": 5,  "name": "ir.raw",        "host": true,  "args": ["sensor"], "returns": true, "doc": "IR reading with the emitter on." },
+    { "id": 6,  "name": "ir.ambient",    "host": true,  "args": ["sensor"], "returns": true, "doc": "IR reading with the emitter off." },
+    { "id": 7,  "name": "touch.pressed", "host": true,  "args": ["controller"], "returns": true, "doc": "1 if the touch sensor is pressed." },
+    { "id": 8,  "name": "sound.play",    "host": true,  "args": ["controller", "sample", "loop"], "returns": false, "doc": "Play a built-in sample." },
+    { "id": 9,  "name": "sound.stop",    "host": true,  "args": ["controller"], "returns": false, "doc": "Stop sound." },
+    { "id": 10, "name": "time.ms",       "host": false, "args": [], "returns": true, "doc": "Milliseconds since program start." },
+    { "id": 11, "name": "math.random",   "host": false, "args": ["min", "max"], "returns": true, "doc": "Random integer, min..max inclusive." },
+    { "id": 12, "name": "math.abs",      "host": false, "args": ["x"], "returns": true, "doc": "|x|" },
+    { "id": 13, "name": "math.sqrt",     "host": false, "args": ["x"], "returns": true, "doc": "Square root; negative gives 0." },
+    { "id": 14, "name": "math.sin",      "host": false, "args": ["deg"], "returns": true, "doc": "Sine of degrees." },
+    { "id": 15, "name": "math.cos",      "host": false, "args": ["deg"], "returns": true, "doc": "Cosine of degrees." },
+    { "id": 16, "name": "math.atan2",    "host": false, "args": ["y", "x"], "returns": true, "doc": "Angle in degrees." },
+    { "id": 17, "name": "math.round",    "host": false, "args": ["x"], "returns": true, "doc": "floor(x + 0.5)" },
+    { "id": 18, "name": "math.floor",    "host": false, "args": ["x"], "returns": true, "doc": "floor(x)" },
+    { "id": 19, "name": "math.min",      "host": false, "args": ["a", "b"], "returns": true, "doc": "Smaller of a, b." },
+    { "id": 20, "name": "math.max",      "host": false, "args": ["a", "b"], "returns": true, "doc": "Larger of a, b." },
+    { "id": 21, "name": "panel.set",     "host": true,  "args": ["widget", "value"], "returns": false, "doc": "Show a value on a panel widget." },
+    { "id": 22, "name": "panel.get",     "host": true,  "args": ["widget"], "returns": true, "doc": "Current value of a panel widget." },
+    { "id": 23, "name": "log.value",     "host": true,  "args": ["value"], "returns": false, "doc": "Print a number to the console." },
+    { "id": 24, "name": "log.text",      "host": true,  "args": ["string"], "returns": false, "doc": "Print a constant string (string table index)." }
+  ]
+}

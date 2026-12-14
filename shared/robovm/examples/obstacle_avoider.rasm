@@ -1,0 +1,84 @@
+; Obstacle avoider – drive forward, back up and turn when something is close.
+;
+; Blocks:
+;   kiedy program startuje
+;     powtarzaj zawsze
+;       jedź naprzód z mocą 60 %
+;       jeżeli (IR 1) > 300
+;         omiń przeszkodę
+;       czekaj 10 ms
+;
+;   funkcja omiń przeszkodę
+;     jedź do tyłu z mocą 60 % przez 400 ms i czekaj
+;     ustaw [kierunek] na losowo z (-1, 1)
+;     obróć w miejscu w stronę [kierunek] przez 300 ms i czekaj
+
+.const NEAR 300
+
+.func main
+loop:
+    push 0
+    push 60
+    native motor.run
+    push 1
+    push 60
+    native motor.run
+
+    push 0
+    native ir.intensity
+    push NEAR
+    gt
+    jz next
+    call avoid
+    pop
+next:
+    push 10
+    wait
+    jmp loop
+.end
+
+.func avoid
+.local dir
+    ; back up
+    push 0
+    push -60
+    push 400
+    native motor.runFor
+    push 1
+    push -60
+    push 400
+    native motor.runFor
+    push 400
+    wait
+
+    ; dir = random(0, 1) * 2 - 1   ->  -1 or 1
+    push 0
+    push 1
+    native math.random
+    push 2
+    mul
+    push 1
+    sub
+    store dir
+
+    ; spin in place
+    push 0
+    push 60
+    load dir
+    mul
+    push 300
+    native motor.runFor
+    push 1
+    push -60
+    load dir
+    mul
+    push 300
+    native motor.runFor
+    push 300
+    wait
+
+    push 0
+    ret
+.end
+
+.on start main

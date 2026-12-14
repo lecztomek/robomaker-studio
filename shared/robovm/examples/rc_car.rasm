@@ -1,0 +1,54 @@
+; RC car – driven from a user-designed panel served by the ESP.
+;
+; Panel: joystick (widget 1 = X, widget 2 = Y, values -100..100),
+;        button "Klakson" (widget 3, 1 = pressed, 0 = released).
+;
+; Blocks:
+;   kiedy zmieni się [Joystick]
+;     silnik M1 moc (Y + X) %
+;     silnik M2 moc (Y − X) %
+;
+;   kiedy naciśnięto [Klakson]
+;     zagraj dźwięk 1
+
+.const JOY_X 1
+.const JOY_Y 2
+.const HORN 3
+
+.func drive value
+.local x y
+    push JOY_X
+    native panel.get
+    store x
+    push JOY_Y
+    native panel.get
+    store y
+
+    push 0
+    load y
+    load x
+    add
+    native motor.run
+
+    push 1
+    load y
+    load x
+    sub
+    native motor.run
+    halt
+.end
+
+.func horn pressed
+    load pressed
+    jz done
+    push 0          ; controller
+    push 1          ; sample
+    push 0          ; no loop
+    native sound.play
+done:
+    halt
+.end
+
+.on panel JOY_X drive
+.on panel JOY_Y drive
+.on panel HORN horn

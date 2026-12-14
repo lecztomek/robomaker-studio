@@ -1,0 +1,6 @@
+.func main
+loop:
+  push 1
+  jmp loop
+.end
+.on start main

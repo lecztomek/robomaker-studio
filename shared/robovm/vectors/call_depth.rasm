@@ -1,0 +1,17 @@
+.func main
+  push 0
+  call down
+  halt
+.end
+.func down n
+  load n
+  push 1
+  add
+  native log.value
+  load n
+  push 1
+  add
+  call down
+  ret
+.end
+.on start main

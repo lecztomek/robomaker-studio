@@ -22,4 +22,4 @@ project from the user's account and runs it on our own virtual machine.
 
 All code and identifiers are in English; the user interface is in Polish.
 
-Start with [docs/architecture.md](docs/architecture.md).
+Start with [docs/architecture.md](docs/architecture.md) and [docs/bytecode.md](docs/bytecode.md).

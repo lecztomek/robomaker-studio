@@ -1,0 +1,53 @@
+; Line follower – proportional control on two analog IR sensors.
+;
+; Blocks:
+;   kiedy program startuje
+;     ustaw [wzmocnienie] na 0.3
+;     powtarzaj zawsze
+;       ustaw [błąd] na (IR 1 − IR 2)
+;       silnik M1 moc (40 + wzmocnienie × błąd) %
+;       silnik M2 moc (40 − wzmocnienie × błąd) %
+;       czekaj 20 ms
+
+.const M_LEFT 0
+.const M_RIGHT 1
+.const IR_LEFT 0
+.const IR_RIGHT 1
+.const BASE 40
+
+.global gain
+
+.func main
+.local err
+    push 0.3
+    store gain
+loop:
+    push IR_LEFT
+    native ir.intensity
+    push IR_RIGHT
+    native ir.intensity
+    sub
+    store err
+
+    push M_LEFT
+    push BASE
+    load gain
+    load err
+    mul
+    add
+    native motor.run
+
+    push M_RIGHT
+    push BASE
+    load gain
+    load err
+    mul
+    sub
+    native motor.run
+
+    push 20
+    wait
+    jmp loop
+.end
+
+.on start main

@@ -1,0 +1,7 @@
+program ../examples/line_follower.rasm
+step 5
+until 200
+at 50 ir 0 300 20
+at 50 ir 1 100 20
+at 120 ir 0 90 10
+at 120 ir 1 400 10
