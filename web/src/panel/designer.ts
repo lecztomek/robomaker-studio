@@ -40,8 +40,10 @@ export class Designer {
       mode: "edit",
       selected: this.selected,
       onSelect: (id) => {
+        // Do not rebuild the view here: a drag is starting on it.
         this.selected = id;
-        this.render();
+        this.view?.select(id);
+        this.renderProps();
       },
       onMove: () => this.onChange(),
     });

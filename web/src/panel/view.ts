@@ -167,6 +167,11 @@ export class PanelView {
     });
   }
 
+  /** Edit mode: highlight the selected widget. */
+  select(id: number | null): void {
+    for (const [wid, it] of this.items) it.el.classList.toggle("selected", wid === id);
+  }
+
   private bindEditing(): void {
     let drag: { id: number; dx: number; dy: number; el: HTMLElement } | null = null;
     const cell = (e: PointerEvent) => {
