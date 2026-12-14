@@ -12,9 +12,10 @@ Firebase console prerequisite: Authentication → Sign-in method → **Anonymous
 pairing/{code}       device (= device uid), createdAt (server time)       written by ESP
 devices/{deviceUid}  owner, name, pairCode, pairedAt,                     created by web (claim)
                      activeProject, activeRev,                            written by web
-                     lastSeen, fw, vmVersion                              written by ESP
+                     lastSeen, fw, vmVersion,                             written by ESP
+                     loadedProject, loadedRevision
 users/{uid}          activeProject                                        (web, as before)
-projects/{id}        program (base64 .rbc), vmVersion, title, ...         ESP reads with a field mask
+projects/{id}        program (base64 .rbc), vmVersion, title, revision    ESP reads with a field mask
 ```
 
 `activeRev` is a number that changes whenever the program the device must run
@@ -53,11 +54,12 @@ All REST calls use `key=<apiKey>` from the public web config.
      page and the serial console; poll every 5 s.
    - **200 → paired.** Read `owner`, `name`, `activeProject`, `activeRev`.
 4. **Download.** When `activeProject`/`activeRev` differ from the cache:
-   `GET …/documents/projects/{activeProject}?mask.fieldPaths=program&mask.fieldPaths=title&mask.fieldPaths=vmVersion`,
+   `GET …/documents/projects/{activeProject}?mask.fieldPaths=program&mask.fieldPaths=title&mask.fieldPaths=vmVersion&mask.fieldPaths=revision`,
    base64-decode `program`, verify with RoboVM, store in LittleFS, restart the VM.
    Empty `program` = blocks have errors → keep the previous program, report it.
-5. **Heartbeat** every 5 min: commit with `update` of `devices/{uid}` fields
-   `fw`, `vmVersion`, `updateMask.fieldPaths=[fw,vmVersion]`,
+5. **Heartbeat** every 5 min and after each download: commit with `update` of `devices/{uid}` fields
+   `fw`, `vmVersion`, `loadedProject`, `loadedRevision`
+   (`updateMask.fieldPaths` = those four),
    `currentDocument.exists=true` and transform `lastSeen` = `REQUEST_TIME`.
 6. **Unpairing.** The owner deletes `devices/{uid}` → next poll gets 404 → back to
    pairing. The cached program stays and keeps running offline.
@@ -70,3 +72,11 @@ Offline: without WiFi or cloud, the ESP runs the cached program from LittleFS.
 create `devices/{deviceUid}` with `{owner, name, pairCode, pairedAt, activeProject, activeRev}`
 → delete `pairing/{code}`. Setting a project active (or saving the active
 project) updates `activeProject`/`activeRev` on all of the user's devices.
+
+## Versions
+
+Every save of a project increments `projects/{id}.revision` (shown as
+"wersja N" in the editor, project list and gallery). The robot reports
+`loadedProject`/`loadedRevision`, so "🤖 Roboty" shows whether it runs the
+latest version. The web app shows its own build (`vX.Y.Z · commit · date`)
+next to the logo; the ESP page shows the firmware version.
