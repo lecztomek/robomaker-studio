@@ -8,27 +8,48 @@
   <body>
     <header>
       <span class="logo">🤖 RoboMaker Studio <small id="appVersion"></small></span>
-      <input id="title" class="title" aria-label="Nazwa projektu" />
-      <select id="examples" aria-label="Przykłady">
-        <option value="">Przykłady…</option>
-      </select>
-      <span class="spacer"></span>
-      <button id="run" class="run">▶ Uruchom</button>
-      <button id="stop" class="stop" disabled>■ Stop</button>
-      <button id="showCode">Kod</button>
-      <button id="showSettings" title="Kalibracja czujników tego projektu">⚙ Kalibracja</button>
       <button id="projectsBtn">📁 Projekty</button>
       <button id="robotsBtn">🤖 Roboty</button>
+      <select id="examples" aria-label="Przykłady">
+        <option value="">📚 Przykłady…</option>
+      </select>
+      <span class="spacer"></span>
       <span id="cloudStatus" class="cloud-status"></span>
       <button id="account" class="account">🔑 Zaloguj przez Google</button>
     </header>
     <main>
       <div class="workarea">
         <nav class="maintabs">
+          <input id="title" class="title" aria-label="Nazwa projektu" title="Nazwa projektu" />
           <button data-view="program" class="active">🧩 Program</button>
           <button data-view="panel">🎛 Panel</button>
+          <button data-view="calib">⚙ Kalibracja</button>
+          <button data-view="code">📄 Kod</button>
         </nav>
         <div id="blockly"></div>
+        <div id="calibration" class="pageview" hidden>
+      <h2>Kalibracja czujników</h2>
+      <p class="muted">Dla projektu <b id="settingsProject"></b> – zapisuje się razem z projektem i trafia do robota w programie.</p>
+      <p>
+        Ustaw, co czujnik IR pokazuje, gdy <b>nic nie widzi</b> i gdy <b>widzi</b>. Najprościej: ustaw suwak
+        w symulatorze (albo podłóż przedmiot pod prawdziwy czujnik) i kliknij „naucz”.
+      </p>
+      <div id="irSettings"></div>
+      <label class="row">
+        Limit czasu dla „silnik … aż” (s)
+        <input type="number" id="timeout" min="1" max="60" step="1" />
+      </label>
+            </div>
+        <div id="codeview" class="pageview" hidden>
+      <h2>Kod dla robota</h2>
+      <p id="codeInfo"></p>
+      <div class="tabs">
+        <button data-tab="listing" class="active">Instrukcje</button>
+        <button data-tab="asm">Asembler</button>
+        <button data-tab="hex">Bajty</button>
+      </div>
+      <pre id="codeView"></pre>
+            </div>
         <div id="designer" hidden>
           <div class="designer-canvas"><div id="designerGrid"></div></div>
           <div class="designer-side">
@@ -41,7 +62,11 @@
       </div>
       <aside id="sim">
         <section>
-          <h2>Symulator</h2>
+          <div class="simhead">
+            <h2>Symulator</h2>
+            <button id="run" class="run">▶ Uruchom</button>
+            <button id="stop" class="stop" disabled>■ Stop</button>
+          </div>
           <div id="status" class="status">Zatrzymany</div>
           <div id="problems" class="problems"></div>
         </section>
@@ -96,32 +121,7 @@
       <form method="dialog"><button>Zamknij</button></form>
     </dialog>
 
-    <dialog id="codeDialog">
-      <h2>Kod dla robota</h2>
-      <p id="codeInfo"></p>
-      <div class="tabs">
-        <button data-tab="listing" class="active">Instrukcje</button>
-        <button data-tab="asm">Asembler</button>
-        <button data-tab="hex">Bajty</button>
-      </div>
-      <pre id="codeView"></pre>
-      <form method="dialog"><button>Zamknij</button></form>
-    </dialog>
 
-    <dialog id="settingsDialog">
-      <h2>Kalibracja czujników</h2>
-      <p class="muted">Dla projektu <b id="settingsProject"></b> – zapisuje się razem z projektem i trafia do robota w programie.</p>
-      <p>
-        Ustaw, co czujnik IR pokazuje, gdy <b>nic nie widzi</b> i gdy <b>widzi</b>. Najprościej: ustaw suwak
-        w symulatorze (albo podłóż przedmiot pod prawdziwy czujnik) i kliknij „naucz”.
-      </p>
-      <div id="irSettings"></div>
-      <label class="row">
-        Limit czasu dla „silnik … aż” (s)
-        <input type="number" id="timeout" min="1" max="60" step="1" />
-      </label>
-      <form method="dialog"><button>Gotowe</button></form>
-    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

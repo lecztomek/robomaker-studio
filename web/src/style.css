@@ -242,7 +242,8 @@ dialog h2 {
   margin-top: 0;
 }
 
-dialog pre {
+dialog pre,
+.pageview pre {
   background: #1d2433;
   color: #d6e2ff;
   padding: 12px;
@@ -621,3 +622,16 @@ form.pair b, form.pair p { width: 100%; margin: 0; }
 form.pair input[name="code"] { width: 9em; font: 600 18px ui-monospace, monospace; text-transform: uppercase; letter-spacing: 2px; }
 form.pair .perr { color: #d64545; }
 .logo small { font-weight: 400; font-size: 11px; color: #8a93a8; margin-left: 4px; }
+.pageview { flex: 1; overflow: auto; padding: 16px 24px; min-height: 0; }
+.pageview[hidden] { display: none; }
+.pageview h2 { margin-top: 0; }
+.pageview pre { max-height: none; min-height: 50vh; }
+header button, header select { white-space: nowrap; }
+.maintabs { align-items: flex-end; }
+.maintabs .title { margin: 0 12px 6px 0; font-weight: 600; min-width: 12em; }
+.simhead { display: flex; align-items: center; gap: 6px; }
+.simhead h2 { flex: 1; margin: 0; }
+.simhead button { padding: 6px 10px; }
+.pageview > * { max-width: 760px; }
+.irset .row, .pageview > label.row { justify-content: flex-start; gap: 12px; }
+.irset .row input, .pageview label.row input { margin-left: auto; }
