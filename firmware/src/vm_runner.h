@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 
+#include <bitset>
+
 #include "motor_controller.h"
 #include "program_store.h"
 #include "robot_link.h"
@@ -10,7 +12,7 @@
 
 class VmRunner : public robovm::Host {
  public:
-  static constexpr size_t kPanelSlots = 32;
+  static constexpr size_t kPanelSlots = 256;  // widget ids 0..255
 
   void begin(RobotLink* link, ProgramStore* store);
   // Call from the main loop as often as possible.
@@ -27,6 +29,12 @@ class VmRunner : public robovm::Host {
   bool running() const { return vm_ && vm_->state() == robovm::State::Running; }
   void panelToJson(JsonObject out) const;
 
+  // Live panel (docs/device-panel.md). Input from a phone: stores the value and fires the
+  // VM event panel(id, value), like the simulator's panelInput().
+  void panelInput(uint8_t id, float value);
+  float panelValue(uint8_t id) const { return panel_[id]; }
+  const float* panelValues() const { return panel_; }
+
  private:
   void reload(uint32_t nowMs);
   void unload();
@@ -41,6 +49,6 @@ class VmRunner : public robovm::Host {
   uint32_t nowMs_ = 0;
   uint32_t lastSensorLogMs_ = 0;
   float panel_[kPanelSlots] = {};
-  uint32_t panelSet_ = 0;  // bit mask of widgets the program wrote
+  std::bitset<kPanelSlots> panelSet_;  // widgets with a value (initial, input or program)
   bool wasConnected_ = false;
 };

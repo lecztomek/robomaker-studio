@@ -116,16 +116,6 @@ export async function deleteProject(id: string) {
 
 // --------------------------------------------------------------- active ---
 
-export async function getActive(): Promise<string | null> {
-  const d = await getDoc(doc(db, "users", uid()));
-  return (d.exists() && d.get("activeProject")) || null;
-}
-
-export async function setActive(id: string | null) {
-  await setDoc(doc(db, "users", uid()), { activeProject: id }, { merge: true });
-  await pushActive(id);
-}
-
 // -------------------------------------------------------------- devices ---
 // See docs/device-cloud.md.
 
@@ -133,7 +123,10 @@ export interface Device {
   id: string;
   name: string;
   lastSeen: Date | null;
-  activeProject: string | null;
+  deployRev: number | null;
+  deployedProject: string | null;
+  deployedTitle: string;
+  deployedRevision: number | null;
   loadedProject: string | null;
   loadedRevision: number | null;
   fw: string;
@@ -153,14 +146,17 @@ export async function listDevices(): Promise<Device[]> {
     id: d.id,
     name: d.get("name") ?? "Robot",
     lastSeen: date(d.get("lastSeen")),
-    activeProject: d.get("activeProject") ?? null,
+    deployRev: d.get("deployRev") ?? null,
+    deployedProject: d.get("deployedProject") ?? null,
+    deployedTitle: d.get("deployedTitle") ?? "",
+    deployedRevision: d.get("deployedRevision") ?? null,
     loadedProject: d.get("loadedProject") ?? null,
     loadedRevision: d.get("loadedRevision") ?? null,
     fw: d.get("fw") ?? "",
   }));
 }
 
-export async function claimDevice(code: string, name: string, activeProject: string | null) {
+export async function claimDevice(code: string, name: string) {
   const p = await getDoc(doc(db, "pairing", code)).catch(() => null);
   if (!p?.exists()) throw new Error("Nie ma takiego kodu. Sprawdź kod na stronie robota (ważny 15 minut).");
   const device = p.get("device") as string;
@@ -170,8 +166,6 @@ export async function claimDevice(code: string, name: string, activeProject: str
       name,
       pairCode: code,
       pairedAt: serverTimestamp(),
-      activeProject,
-      activeRev: Date.now(),
     });
   } catch {
     throw new Error("Nie udało się połączyć – kod wygasł albo robot jest już połączony z innym kontem.");
@@ -188,11 +182,27 @@ export async function unpairDevice(id: string) {
   await deleteDoc(doc(db, "devices", id));
 }
 
-/** Tells all my devices to (re)download the active project. */
-export async function pushActive(activeProject: string | null) {
-  const rev = Date.now();
-  const list = await listDevices();
-  await Promise.all(list.map((d) => updateDoc(doc(db, "devices", d.id), { activeProject, activeRev: rev })));
+export interface Deployment {
+  projectId: string;
+  title: string;
+  revision: number;
+  program: string; // base64 .rbc
+  panel: unknown;
+  settings: unknown;
+}
+
+/** "📤 Wgraj na robota": copies a snapshot of the project into the robot's document (docs/device-cloud.md). */
+export async function deploy(deviceId: string, d: Deployment) {
+  await updateDoc(doc(db, "devices", deviceId), {
+    deployRev: Date.now(),
+    deployedAt: serverTimestamp(),
+    deployedProject: d.projectId,
+    deployedTitle: d.title,
+    deployedRevision: d.revision,
+    program: d.program,
+    panel: JSON.stringify(d.panel ?? null),
+    settings: JSON.stringify(d.settings ?? null),
+  });
 }
 
 // -------------------------------------------------------------- gallery ---

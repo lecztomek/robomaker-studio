@@ -25,6 +25,8 @@
           <button data-view="panel">🎛 Panel</button>
           <button data-view="calib">⚙ Kalibracja</button>
           <button data-view="code">📄 Kod</button>
+          <span class="spacer"></span>
+          <button id="deployBtn" class="deploy" title="Wyślij tę wersję projektu na robota">📤 Wgraj na robota</button>
         </nav>
         <div id="blockly"></div>
         <div id="calibration" class="pageview" hidden>
@@ -113,6 +115,16 @@
       </div>
       <div id="projectList" class="plist"></div>
       <form method="dialog"><button>Zamknij</button></form>
+    </dialog>
+
+    <dialog id="deployDialog" class="projects">
+      <h2>📤 Wgraj na robota</h2>
+      <p>Wyślij <b id="deployWhat"></b> na:</p>
+      <div id="deployList" class="plist"></div>
+      <form method="dialog" class="row-actions">
+        <button>Anuluj</button>
+        <button id="deployGo" class="run">📤 Wyślij</button>
+      </form>
     </dialog>
 
     <dialog id="robotsDialog" class="projects">

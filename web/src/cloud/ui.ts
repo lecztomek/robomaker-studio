@@ -22,7 +22,6 @@ export class CloudUi {
   private ed: Editor;
   private lastSaved = "";
   private timer = 0;
-  private active: string | null = null;
   private tab: "mine" | "gallery" = "mine";
   private revision = 0; // version of the open cloud project
 
@@ -30,6 +29,7 @@ export class CloudUi {
     this.ed = ed;
     $("account").addEventListener("click", () => this.accountClick());
     $("projectsBtn").addEventListener("click", () => this.openDialog());
+    $("deployBtn").addEventListener("click", () => this.deployClick());
     $("robotsBtn").addEventListener("click", () => {
       $<HTMLDialogElement>("robotsDialog").showModal();
       loadFlasher();
@@ -71,13 +71,11 @@ export class CloudUi {
     $("publishBtn").hidden = !signedIn;
     $("newProject").hidden = !signedIn;
     if (!signedIn) {
-      this.active = null;
       this.ed.setId(undefined);
       this.status("local");
       return;
     }
     try {
-      this.active = await cloud.getActive();
       const cur = this.ed.current();
       if (cur.id) {
         const p = await cloud.loadProject(cur.id).catch(() => null);
@@ -93,7 +91,6 @@ export class CloudUi {
       this.revision = 1;
       this.ed.setId(id);
       this.lastSaved = this.snapshot();
-      if (!this.active) await this.makeActive(id);
       this.status("saved");
     } catch (e) {
       this.status("error", (e as Error).message);
@@ -123,7 +120,6 @@ export class CloudUi {
       await cloud.saveProject(c.id, c.title, c.data, this.ed.program());
       this.lastSaved = snap;
       this.revision++;
-      if (c.id === this.active) await cloud.pushActive(c.id); // robot downloads the new version
       this.status("saved");
     } catch (e) {
       this.status("error", (e as Error).message);
@@ -165,25 +161,27 @@ export class CloudUi {
       return;
     }
     await this.flush();
-    const list = await cloud.listProjects();
+    const [list, devices] = await Promise.all([cloud.listProjects(), cloud.listDevices()]);
     const cur = this.ed.current().id;
     box.innerHTML = "";
     if (!list.length) box.innerHTML = `<p class="muted">Nie masz jeszcze projektów.</p>`;
     for (const p of list) {
       const row = document.createElement("div");
       row.className = "prow" + (p.id === cur ? " current" : "");
-      const isActive = p.id === this.active;
+      const onRobots = devices
+        .filter((d) => d.deployedProject === p.id)
+        .map((d) => `<span class="badge active">🤖 ${esc(d.name)} · wersja ${d.deployedRevision}</span>`)
+        .join("");
       row.innerHTML = `
         <div class="pinfo">
           <b>${esc(p.title || "(bez nazwy)")}</b>
-          ${isActive ? `<span class="badge active">⭐ aktywny w robocie</span>` : ""}
+          ${onRobots}
           ${p.publishedAs ? `<span class="badge">🌍 opublikowany</span>` : ""}
           ${p.id === cur ? `<span class="badge">✏ otwarty</span>` : ""}
           <small>wersja ${p.revision} · ${when(p.updatedAt)}</small>
         </div>
         <div class="pactions">
           ${p.id === cur ? "" : `<button data-a="open">Otwórz</button>`}
-          ${isActive ? "" : `<button data-a="active" title="Robot pobierze ten projekt">⭐ Ustaw aktywny</button>`}
           <button data-a="delete" class="danger" title="Usuń">🗑</button>
         </div>`;
       row.querySelector('[data-a="open"]')?.addEventListener("click", async () => {
@@ -196,20 +194,69 @@ export class CloudUi {
         this.status("saved");
         $<HTMLDialogElement>("projectsDialog").close();
       });
-      row.querySelector('[data-a="active"]')?.addEventListener("click", async () => {
-        await this.makeActive(p.id);
-        this.renderList();
-      });
       row.querySelector('[data-a="delete"]')?.addEventListener("click", async () => {
         if (!confirm(`Usunąć projekt „${p.title}”? Tego nie da się cofnąć.`)) return;
         if (p.publishedAs) await cloud.unpublish(p.publishedAs).catch(() => {});
         await cloud.deleteProject(p.id);
-        if (p.id === this.active) await this.makeActive(null);
         if (p.id === cur) this.ed.setId(undefined), this.status("local");
         this.renderList();
       });
       box.append(row);
     }
+  }
+
+  // -------------------------------------------------------------- deploy ---
+
+  private async deployClick() {
+    if (!cloud.currentUser()) return alert("Zaloguj się przez Google, żeby wgrywać projekty na robota.");
+    const program = this.ed.program();
+    if (!program) return alert("Program ma błędy – popraw je (zobacz symulator), zanim wgrasz go na robota.");
+    let devices: cloud.Device[];
+    try {
+      await this.flush();
+      devices = await cloud.listDevices();
+    } catch (e) {
+      return alert((e as Error).message);
+    }
+    if (!devices.length) {
+      alert("Nie masz jeszcze połączonego robota. Połącz go w „🤖 Roboty”.");
+      $<HTMLDialogElement>("robotsDialog").showModal();
+      loadFlasher();
+      return this.renderRobotsDialog();
+    }
+    const c = this.ed.current();
+    const dlg = $<HTMLDialogElement>("deployDialog");
+    $("deployWhat").textContent = `„${c.title}” · wersja ${this.revision}`;
+    const box = $("deployList");
+    box.innerHTML = "";
+    for (const d of devices) {
+      const row = document.createElement("label");
+      row.className = "prow";
+      row.innerHTML = `<input type="checkbox" value="${esc(d.id)}" ${devices.length === 1 ? "checked" : ""}>
+        <div class="pinfo"><b>🤖 ${esc(d.name)}</b><small>teraz: ${d.deployedProject ? `${esc(d.deployedTitle)} · wersja ${d.deployedRevision}` : "nic"}</small></div>`;
+      box.append(row);
+    }
+    $("deployGo").onclick = async (ev) => {
+      ev.preventDefault();
+      const ids = [...box.querySelectorAll<HTMLInputElement>("input:checked")].map((i) => i.value);
+      if (!ids.length) return;
+      const d: cloud.Deployment = {
+        projectId: c.id!,
+        title: c.title,
+        revision: this.revision,
+        program: this.ed.program(),
+        panel: c.data.panel,
+        settings: c.data.settings,
+      };
+      try {
+        await Promise.all(ids.map((id) => cloud.deploy(id, d)));
+        dlg.close();
+        alert(`Wysłane! Robot pobierze „${c.title}” (wersja ${this.revision}) w ciągu ~20 sekund, jeśli jest online.`);
+      } catch (e) {
+        alert("Nie udało się wysłać: " + (e as Error).message);
+      }
+    };
+    dlg.showModal();
   }
 
   private async renderRobotsDialog() {
@@ -247,7 +294,7 @@ export class CloudUi {
       if (!code) return void (err.textContent = "Kod ma 6 znaków, np. ABC-123.");
       err.textContent = "Łączę…";
       try {
-        await cloud.claimDevice(code, String(f.get("name")).trim() || "Robot", this.active);
+        await cloud.claimDevice(code, String(f.get("name")).trim() || "Robot");
         this.renderRobotsDialog();
       } catch (e) {
         err.textContent = (e as Error).message;
@@ -371,23 +418,20 @@ export class CloudUi {
     this.renderList();
   }
 
-  private async makeActive(id: string | null) {
-    await cloud.setActive(id);
-    this.active = id;
-  }
 }
 
-/** "Program: RC · wersja 5 ✓" or what the robot still has to download. */
+/** What the robot runs: deployed version, whether it already loaded it, and whether the project is newer. */
 function programLine(d: cloud.Device, projects: Map<string, cloud.CloudProject>): string {
-  if (!d.activeProject) return "Program: — ustaw ⭐ aktywny projekt w Projektach";
-  const p = projects.get(d.activeProject);
-  if (!p) return "Program: (usunięty projekt)";
-  const head = `Program: <b>${esc(p.title)}</b> · wersja ${p.revision}`;
-  if (d.loadedProject === p.id && d.loadedRevision === p.revision) return `${head} <span class="badge active">✓ wgrany</span>`;
-  const has = d.loadedProject
-    ? `robot ma ${d.loadedProject === p.id ? `wersję ${d.loadedRevision}` : `inny projekt (${esc(projects.get(d.loadedProject)?.title ?? "?")})`}`
-    : "robot nic jeszcze nie pobrał";
-  return `${head} <span class="badge">⏳ ${has} – pobierze, gdy będzie online</span>`;
+  if (!d.deployedProject) return "Program: — otwórz projekt i kliknij „📤 Wgraj na robota”";
+  const p = projects.get(d.deployedProject);
+  let line = `Program: <b>${esc(d.deployedTitle || p?.title || "?")}</b> · wersja ${d.deployedRevision}`;
+  line +=
+    d.loadedProject === d.deployedProject && d.loadedRevision === d.deployedRevision
+      ? ` <span class="badge active">✓ robot ma tę wersję</span>`
+      : ` <span class="badge">⏳ robot pobierze ją, gdy będzie online</span>`;
+  if (p && d.deployedRevision !== null && p.revision > d.deployedRevision)
+    line += ` <span class="badge">w projekcie jest nowsza wersja ${p.revision}</span>`;
+  return line;
 }
 
 let flasherLoaded = false;

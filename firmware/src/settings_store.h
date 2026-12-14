@@ -21,11 +21,6 @@ class SettingsStore {
   void setRefreshToken(const String& refreshToken);
   void clearIdentity();
 
-  // Cached active project (what the program in LittleFS belongs to)
-  String activeProject();
-  int64_t activeRev();
-  void setActive(const String& project, int64_t rev);
-
   // Pairing code and the epoch time it was created
   String pairCode();
   uint32_t pairCodeEpoch();

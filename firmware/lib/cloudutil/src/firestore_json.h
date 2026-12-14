@@ -18,22 +18,27 @@ bool parseSignUp(const char* json, size_t len, AuthTokens& out);
 // securetoken refresh response (id_token, refresh_token, user_id, expires_in)
 bool parseRefresh(const char* json, size_t len, AuthTokens& out);
 
+// Poll result (mask: owner, name, deployRev).
 struct DeviceDoc {
   std::string owner;
   std::string name;
-  std::string activeProject;
-  int64_t activeRev = 0;
+  int64_t deployRev = 0;
+  bool hasDeployRev = false;  // false = nothing deployed yet
 };
 bool parseDeviceDoc(const char* json, size_t len, DeviceDoc& out);
 
-struct ProjectDoc {
-  std::string title;
-  int vmVersion = 0;
-  int64_t revision = 0;
-  std::vector<uint8_t> program;  // decoded; empty = the blocks have errors
+// The deployment fields of devices/{uid} (fetched when deployRev changes).
+struct DeploymentDoc {
+  int64_t deployRev = 0;
+  std::string project;   // deployedProject
+  std::string title;     // deployedTitle
+  int64_t revision = 0;  // deployedRevision
+  std::vector<uint8_t> program;  // decoded; empty = nothing usable
+  std::string panel;     // JSON text, may be empty
+  std::string settings;  // JSON text, may be empty
 };
-enum class ProjectParse { Ok, BadJson, BadBase64 };
-ProjectParse parseProjectDoc(const char* json, size_t len, ProjectDoc& out);
+enum class DeploymentParse { Ok, BadJson, BadBase64 };
+DeploymentParse parseDeploymentDoc(const char* json, size_t len, DeploymentDoc& out);
 
 // Firebase error body -> "message" (empty if absent).
 std::string parseErrorMessage(const char* json, size_t len);

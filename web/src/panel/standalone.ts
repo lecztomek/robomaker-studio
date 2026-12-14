@@ -1,0 +1,117 @@
+// The control panel page served by the robot (ESP): docs/device-panel.md.
+// Built into one gzip'd HTML file and embedded in the firmware (npm run esp-panel).
+import "./panel.css";
+import "./standalone.css";
+import type { Panel } from "./model.ts";
+import { PanelView } from "./view.ts";
+
+interface PanelInfo {
+  title: string;
+  revision: number;
+  panel: Panel | null;
+  ws?: number;
+}
+
+interface State {
+  t: "state";
+  values: Record<string, number>;
+  vm?: string;
+  robot?: boolean;
+}
+
+const $ = (id: string) => document.getElementById(id)!;
+const VM_TEXT: Record<string, string> = { running: "działa", idle: "czeka", stopped: "zatrzymany", error: "błąd programu" };
+
+let view: PanelView | null = null;
+let ws: WebSocket | null = null;
+let retry = 0;
+
+function status(text: string, kind: "ok" | "warn" | "bad") {
+  const el = $("status");
+  el.textContent = text;
+  el.className = "st " + kind;
+}
+
+function message(text: string) {
+  $("msg").hidden = !text;
+  $("msg").textContent = text;
+}
+
+async function load() {
+  let info: PanelInfo;
+  try {
+    info = await (await fetch("/api/panel", { cache: "no-store" })).json();
+  } catch {
+    status("brak połączenia z robotem", "bad");
+    setTimeout(load, 2000);
+    return;
+  }
+  document.title = `${info.title || "Panel"} – RoboMaker`;
+  $("title").textContent = info.title ? `${info.title} · wersja ${info.revision}` : "Panel";
+  view?.destroy();
+  view = null;
+  if (!info.panel || !info.panel.widgets.length) {
+    message("Ten projekt nie ma panelu. Dodaj przyciski w zakładce 🎛 Panel i wgraj projekt na robota.");
+  } else {
+    message("");
+    view = new PanelView($("grid"), info.panel, { mode: "live", onInput: send });
+    fit();
+  }
+  connect(info.ws ?? 81);
+}
+
+function send(id: number, v: number) {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "in", id, v }));
+}
+
+function connect(port: number) {
+  ws?.close();
+  const sock = new WebSocket(`ws://${location.hostname}:${port}/`);
+  ws = sock;
+  sock.onopen = () => {
+    retry = 0;
+    status("połączono", "ok");
+  };
+  // Heartbeat: the robot releases our buttons if it hears nothing for 1.5 s (docs/device-panel.md).
+  const hb = setInterval(() => {
+    if (sock.readyState === WebSocket.OPEN) sock.send('{"t":"hb"}');
+  }, 500);
+  sock.onmessage = (e) => {
+    let m: State;
+    try {
+      m = JSON.parse(e.data);
+    } catch {
+      return;
+    }
+    if (m.t !== "state") return;
+    for (const [id, v] of Object.entries(m.values)) view?.set(Number(id), v);
+    const vm = VM_TEXT[m.vm ?? ""] ?? m.vm ?? "";
+    if (m.robot === false) status(`program ${vm} · robot niepołączony`, "warn");
+    else status(`program ${vm}`, m.vm === "error" ? "bad" : "ok");
+  };
+  sock.onclose = () => {
+    clearInterval(hb);
+    if (ws !== sock) return;
+    status("rozłączono – łączę ponownie…", "bad");
+    retry = Math.min(retry + 1, 5);
+    setTimeout(() => (retry >= 3 ? load() : connect(port)), 500 * retry); // reload panel: maybe a new project
+  };
+}
+
+/** Largest grid that fits the screen (phones: portrait and landscape). */
+function fit() {
+  const grid = $("grid").firstElementChild as HTMLElement | null;
+  if (!grid) return;
+  const box = $("grid").getBoundingClientRect();
+  const ratio = parseFloat(getComputedStyle(grid).aspectRatio.split("/")[0]) / parseFloat(getComputedStyle(grid).aspectRatio.split("/")[1] || "1");
+  grid.style.maxWidth = "none";
+  grid.style.width = `${Math.min(box.width - 16, (box.height - 16) * ratio)}px`;
+}
+window.addEventListener("resize", fit);
+
+// A newly deployed project may change the panel: reload it when the page becomes visible again.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && ws?.readyState !== WebSocket.OPEN) load();
+});
+
+load();

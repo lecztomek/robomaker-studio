@@ -8,7 +8,7 @@ An open platform for the Clementoni RoboMaker PRO kit:
 - multiple RoboMaker controllers and extra electronics on one robot,
 - optional phone camera, construction challenges with hints.
 
-An ESP32 talks to the RoboMaker controller(s) over BLE, downloads the active
+An ESP32 talks to the RoboMaker controller(s) over BLE, downloads the deployed
 project from the user's account and runs it on our own virtual machine.
 
 ## Repository layout

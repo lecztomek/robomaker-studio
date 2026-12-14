@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "pair_code.h"
+#include "panelcore.h"
 
 namespace {
 bool timeSynced() { return time(nullptr) > 1700000000; }
@@ -220,28 +221,29 @@ void DeviceSync::handlePaired(const cloudutil::DeviceDoc& d) {
   if (settings_->label() != d.name.c_str()) settings_->setLabel(d.name.c_str());
 
   ProgramMeta m = store_->meta();
-  bool differs = !d.activeProject.empty() && (!m.valid || m.projectId != d.activeProject.c_str() || m.rev != d.activeRev);
-  bool rejected = d.activeProject == rejectedProject_ && d.activeRev == rejectedRev_;
-  if (differs && !rejected) downloadProject(d);
+  bool differs = d.hasDeployRev && (!m.valid || m.rev != d.deployRev);
+  bool rejected = d.hasDeployRev && d.deployRev == rejectedDeployRev_;
+  if (differs && !rejected) downloadDeployment(d);
 
   heartbeatIfDue();
   if (failures_ == 0) nextActionMs_ = millis() + kPollPairedMs;
 }
 
-void DeviceSync::downloadProject(const cloudutil::DeviceDoc& d) {
-  Serial.printf("[cloud] downloading project %s rev %lld\n", d.activeProject.c_str(), (long long)d.activeRev);
-  cloudutil::ProjectDoc p;
-  auto r = fb_.getProject(d.activeProject, p);
+void DeviceSync::downloadDeployment(const cloudutil::DeviceDoc& d) {
+  Serial.printf("[cloud] downloading deployment %lld\n", (long long)d.deployRev);
+  cloudutil::DeploymentDoc p;
+  auto r = fb_.getDeployment(p);
   if (r != FirebaseClient::Result::Ok) {
     if (r == FirebaseClient::Result::Denied) fb_.invalidate();
     setError(fb_.lastError().c_str());
     backoff();
     return;
   }
-  rejectedProject_ = d.activeProject;
-  rejectedRev_ = d.activeRev;  // until proven good, do not hammer the same revision
+  // The deployment may have changed between the poll and the download: trust the fetched one.
+  rejectedDeployRev_ = d.deployRev;  // until proven good, do not hammer the same deployRev
+  if (p.deployRev != 0) rejectedDeployRev_ = p.deployRev;
   if (p.program.empty()) {
-    setNotice("Projekt ma bledy w blokach - zachowano poprzedni program");
+    setNotice("Wgrany projekt nie zawiera programu - zachowano poprzedni");
     return;
   }
   robovm::Program* prog = new robovm::Program();
@@ -254,24 +256,34 @@ void DeviceSync::downloadProject(const cloudutil::DeviceDoc& d) {
     setNotice(msg);
     return;
   }
+  std::string notice;
+  if (!p.panel.empty()) {
+    panelcore::Panel pn;
+    if (!panelcore::parsePanel(p.panel.data(), p.panel.size(), pn)) {
+      p.panel.clear();
+      notice = "Panel ma nieprawidlowy format - pominieto";
+    }
+  }
+  if (!p.settings.empty()) {
+    panelcore::Settings st;
+    if (!panelcore::parseSettings(p.settings.data(), p.settings.size(), st)) p.settings.clear();
+  }
   ProgramMeta m;
-  m.projectId = d.activeProject.c_str();
-  m.rev = d.activeRev;
+  m.projectId = p.project.c_str();
+  m.rev = p.deployRev ? p.deployRev : d.deployRev;
   m.revision = p.revision;
   m.title = p.title.c_str();
   m.size = p.program.size();
   m.downloadedAt = timeSynced() ? (uint32_t)time(nullptr) : 0;
-  if (!store_->save(p.program.data(), p.program.size(), m)) {
+  if (!store_->save(p.program.data(), p.program.size(), m, p.panel, p.settings)) {
     setError("Zapis programu do pamieci nie powiodl sie");
     backoff();
     return;
   }
-  settings_->setActive(m.projectId, m.rev);
-  rejectedProject_.clear();
-  rejectedRev_ = -1;
-  setNotice("");
-  Serial.printf("[cloud] program stored: \"%s\" v%lld, %u bytes\n", m.title.c_str(), (long long)m.revision,
-                (unsigned)m.size);
+  rejectedDeployRev_ = -1;
+  setNotice(notice.c_str());
+  Serial.printf("[cloud] deployment stored: \"%s\" v%lld, %u bytes program, %u bytes panel\n", m.title.c_str(),
+                (long long)m.revision, (unsigned)m.size, (unsigned)p.panel.size());
   heartbeatDue_ = true;  // report loadedProject/loadedRevision right away
 }
 

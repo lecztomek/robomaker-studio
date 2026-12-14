@@ -10,7 +10,7 @@
                                                | HTTPS (REST)
 [ESP32]                                        |
  setup portal (Wi-Fi + device pairing) --------+
- active project cached in LittleFS (runs offline)
+ deployed project cached in LittleFS (runs offline)
  RoboVM (bytecode) -> HAL -> Clementoni driver -> BLE -> RoboMaker controller(s)
                          -> GPIO / I2C         -> extra electronics
  HTTP + WebSocket server: panel renderer + panel.json  <->  phone / PC (LAN or ESP AP)
@@ -36,7 +36,7 @@
 ### Firmware (`firmware/`)
 - ESP32 (needs Wi-Fi + BLE), PlatformIO, Arduino framework, NimBLE-Arduino.
 - Setup portal (AP + captive portal) for Wi-Fi and pairing.
-- Fetches the active project, caches it in LittleFS, runs it after reboot
+- Fetches the deployed project snapshot, caches it in LittleFS, runs it after reboot
   without internet.
 - Falls back to its own AP (`RoboMaker-XXXX`) when no known Wi-Fi is around.
 - Layers:

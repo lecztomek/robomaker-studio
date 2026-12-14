@@ -2,3 +2,4 @@ node_modules/
 dist/
 public/blockly-media/
 public/firmware
+dist-panel
