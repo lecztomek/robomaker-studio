@@ -1,0 +1,29 @@
+rules_version = '2';
+// Deploy: Firebase console → Firestore → Rules (paste), or `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner() { return signedIn() && resource.data.owner == request.auth.uid; }
+    function keepsOwner() { return request.resource.data.owner == request.auth.uid; }
+    function smallData() { return request.resource.data.data is string && request.resource.data.data.size() < 600000; }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Private projects: only the owner can see and edit them.
+    match /projects/{id} {
+      allow read, delete: if isOwner();
+      allow create: if signedIn() && keepsOwner() && smallData();
+      allow update: if isOwner() && keepsOwner() && smallData();
+    }
+
+    // Published read-only snapshots: everyone can read, only the author can replace/remove.
+    match /gallery/{id} {
+      allow read: if true;
+      allow create: if signedIn() && keepsOwner() && smallData();
+      allow update: if isOwner() && keepsOwner() && smallData();
+      allow delete: if isOwner();
+    }
+  }
+}
