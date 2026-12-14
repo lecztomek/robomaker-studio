@@ -16,6 +16,7 @@ class WifiPortal {
   bool apActive() const { return apUp_; }
   const String& apName() const { return apName_; }
   void forgetWifi();
+  WebServer& web() { return server_; }
 
  private:
   void startSta();

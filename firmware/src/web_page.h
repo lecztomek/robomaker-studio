@@ -20,12 +20,14 @@ input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;margin:4px 0;
 button{padding:10px 14px;font-size:15px;border:0;border-radius:8px;background:#1b6ef3;color:#fff;margin:4px 4px 0 0}
 button.sec{background:#e3e8ef;color:#223}button.red{background:#d33}
 .net{display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #eef;cursor:pointer}
+.big{display:block;text-align:center;font-size:20px;font-weight:600;padding:18px;margin-bottom:12px;border-radius:12px;background:#1b6ef3;color:#fff;text-decoration:none;box-shadow:0 1px 3px #0002}
 .err{color:#c22}.ok{color:#176f2c}footer{text-align:center;font-size:12px;color:#889;margin:12px 0}
 </style></head><body><main>
 <h1>🤖 RoboMaker – robot</h1>
 <div class="card" id="pair" style="display:none">
 <h2>Parowanie z kontem</h2><div class="code" id="code">---</div>
 <div class="hint">Wpisz ten kod na stronie RoboMaker Studio → Projekty → Moje roboty</div></div>
+<a class="big" id="panelLink" href="/panel" style="display:none">🎛 Panel sterowania</a>
 <div class="card"><h2>Status</h2><table id="st"></table></div>
 <div class="card"><h2>WiFi</h2>
 <div id="nets"></div>
@@ -44,6 +46,7 @@ function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>
 async function refresh(){
  try{const s=await (await fetch('/api/status')).json();
  const w=s.wifi,c=s.cloud,p=s.project;
+ $('panelLink').style.display=p.hasPanel?'block':'none';
  $('pair').style.display=c.state=='unpaired'?'block':'none';$('code').textContent=c.code||'---';
  let h='';
  h+=row('WiFi',w.connected?'<span class="ok">'+esc(w.ssid)+'</span> ('+w.ip+', '+w.rssi+' dBm)':(w.ap?'tryb konfiguracji: '+esc(w.apName):'łączenie…'));

@@ -53,6 +53,13 @@ if(ARDUINOJSON_INCLUDE)
   target_compile_definitions(test_firestore_json PRIVATE
     ROBOVM_VECTORS_DIR="${CMAKE_CURRENT_LIST_DIR}/../../../shared/robovm/vectors")
   add_test(NAME firestore_json COMMAND test_firestore_json)
+
+  add_executable(test_panelcore
+    test_panelcore.cpp
+    ${LIB_DIR}/panelcore/src/panelcore.cpp)
+  target_include_directories(test_panelcore PRIVATE ${LIB_DIR}/panelcore/src ${ARDUINOJSON_INCLUDE})
+  target_compile_options(test_panelcore PRIVATE -Wall -Wextra)
+  add_test(NAME panelcore COMMAND test_panelcore)
 else()
   message(STATUS "ArduinoJson not found (set ARDUINOJSON_DIR): skipping test_firestore_json")
 endif()

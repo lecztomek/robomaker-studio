@@ -1,5 +1,7 @@
 #include "vm_runner.h"
 
+#include "panelcore.h"
+
 using robovm::Native;
 
 void VmRunner::begin(RobotLink* link, ProgramStore* store) {
@@ -24,8 +26,19 @@ void VmRunner::unload() {
 
 void VmRunner::reload(uint32_t nowMs) {
   unload();
-  panelSet_ = 0;
+  panelSet_.reset();
   for (auto& v : panel_) v = 0;
+  {
+    // Panel values start from each widget's initial value on every (re)start.
+    std::string pj = store_->panelText();
+    panelcore::Panel pn;
+    if (!pj.empty() && panelcore::parsePanel(pj.data(), pj.size(), pn)) {
+      for (const auto& w : pn.widgets) {
+        panel_[w.id] = panelcore::initialValue(w);
+        panelSet_[w.id] = true;
+      }
+    }
+  }
   size_t len = 0;
   buf_ = store_->read(len);
   if (!buf_) {
@@ -114,7 +127,7 @@ float VmRunner::call(Native id, const float* a, uint8_t argc) {
       int w = (int)a[0];
       if (w >= 0 && w < (int)kPanelSlots) {
         panel_[w] = a[1];
-        panelSet_ |= 1u << w;
+        panelSet_[w] = true;
       }
       return 0;
     }
@@ -148,6 +161,12 @@ const char* VmRunner::errorName() const { return vm_ ? robovm::errorName(vm_->er
 
 void VmRunner::panelToJson(JsonObject out) const {
   for (size_t i = 0; i < kPanelSlots; i++) {
-    if (panelSet_ & (1u << i)) out[String(i)] = panel_[i];
+    if (panelSet_[i]) out[String(i)] = panel_[i];
   }
+}
+
+void VmRunner::panelInput(uint8_t id, float value) {
+  panel_[id] = value;
+  panelSet_[id] = true;
+  if (vm_) vm_->emit(robovm::Event::Panel, id, value);
 }

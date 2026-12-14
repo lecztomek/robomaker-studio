@@ -72,6 +72,10 @@ function connect(port: number) {
     retry = 0;
     status("połączono", "ok");
   };
+  // Heartbeat: the robot releases our buttons if it hears nothing for 1.5 s (docs/device-panel.md).
+  const hb = setInterval(() => {
+    if (sock.readyState === WebSocket.OPEN) sock.send('{"t":"hb"}');
+  }, 500);
   sock.onmessage = (e) => {
     let m: State;
     try {
@@ -86,6 +90,7 @@ function connect(port: number) {
     else status(`program ${vm}`, m.vm === "error" ? "bad" : "ok");
   };
   sock.onclose = () => {
+    clearInterval(hb);
     if (ws !== sock) return;
     status("rozłączono – łączę ponownie…", "bad");
     retry = Math.min(retry + 1, 5);

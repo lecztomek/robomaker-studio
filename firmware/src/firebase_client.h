@@ -32,7 +32,7 @@ class FirebaseClient {
 
   Result getDevice(cloudutil::DeviceDoc& out);
   Result createPairing(const char* code);
-  Result getProject(const std::string& id, cloudutil::ProjectDoc& out);
+  Result getDeployment(cloudutil::DeploymentDoc& out);
   Result heartbeat(const char* fw, int vmVersion, const char* loadedProject, int64_t loadedRevision);
 
   const std::string& uid() const { return uid_; }

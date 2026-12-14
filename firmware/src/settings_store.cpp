@@ -43,14 +43,6 @@ void SettingsStore::clearIdentity() {
   prefs_.remove("pcode_t");
 }
 
-String SettingsStore::activeProject() { Lock l(mutex_); return prefs_.getString("ap", ""); }
-int64_t SettingsStore::activeRev() { Lock l(mutex_); return prefs_.getLong64("ar", 0); }
-void SettingsStore::setActive(const String& project, int64_t rev) {
-  Lock l(mutex_);
-  prefs_.putString("ap", project);
-  prefs_.putLong64("ar", rev);
-}
-
 String SettingsStore::pairCode() { Lock l(mutex_); return prefs_.getString("pcode", ""); }
 uint32_t SettingsStore::pairCodeEpoch() { Lock l(mutex_); return prefs_.getUInt("pcode_t", 0); }
 void SettingsStore::setPairCode(const String& code, uint32_t epoch) {

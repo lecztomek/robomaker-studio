@@ -22,6 +22,11 @@ Client → robot:
 {"t":"in","id":0,"v":1}
 ```
 Input widget `id` changed to `v` (button 1/0, toggle 1/0, slider/number value).
+
+```json
+{"t":"hb"}
+```
+Heartbeat, sent by the page every 500 ms.
 The ESP sets the VM panel value and fires the VM event `panel id v`
 (same as `vm.emit(1, id, v)` in the simulator).
 
@@ -41,8 +46,9 @@ inputs = last value, outputs = VM `panel.set` value, or for outputs with
 
 ## Safety
 
-- When a WebSocket client disconnects, every **button** it is holding is
-  released (value 0 + event), so a motor never keeps running because a phone
-  lost WiFi.
+- When a WebSocket client disconnects, **or a client holding a button sends
+  nothing for 1.5 s** (no heartbeat: phone lost WiFi, screen locked), every
+  button it holds is released (value 0 + event), so a motor never keeps
+  running because a phone went away. (TCP alone would notice only after ~20 s.)
 - Panel values start from each widget's initial value (`initialValue()` in
   `model.ts`) whenever a program is (re)started.

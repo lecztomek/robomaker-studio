@@ -80,26 +80,26 @@ bool parseDeviceDoc(const char* json, size_t len, DeviceDoc& out) {
   out = DeviceDoc();
   out.owner = fieldString(f, "owner");
   out.name = fieldString(f, "name");
-  out.activeProject = fieldString(f, "activeProject");
-  fieldInt(f, "activeRev", out.activeRev);
+  out.hasDeployRev = fieldInt(f, "deployRev", out.deployRev);
   return true;
 }
 
-ProjectParse parseProjectDoc(const char* json, size_t len, ProjectDoc& out) {
+DeploymentParse parseDeploymentDoc(const char* json, size_t len, DeploymentDoc& out) {
   JsonDocument filter;
-  filter["fields"]["program"] = true;
-  filter["fields"]["title"] = true;
-  filter["fields"]["vmVersion"] = true;
-  filter["fields"]["revision"] = true;
+  for (const char* k : {"deployRev", "deployedProject", "deployedTitle", "deployedRevision", "program",
+                        "panel", "settings"})
+    filter["fields"][k] = true;
   JsonDocument doc;
-  if (deserializeJson(doc, json, len, DeserializationOption::Filter(filter))) return ProjectParse::BadJson;
+  if (deserializeJson(doc, json, len, DeserializationOption::Filter(filter))) return DeploymentParse::BadJson;
   JsonVariantConst f = doc["fields"];
-  if (f.isNull()) return ProjectParse::BadJson;
-  out = ProjectDoc();
-  out.title = fieldString(f, "title");
-  int64_t v = 0;
-  if (fieldInt(f, "vmVersion", v)) out.vmVersion = (int)v;
-  if (fieldInt(f, "revision", v)) out.revision = v;
+  if (f.isNull()) return DeploymentParse::BadJson;
+  out = DeploymentDoc();
+  out.project = fieldString(f, "deployedProject");
+  out.title = fieldString(f, "deployedTitle");
+  out.panel = fieldString(f, "panel");
+  out.settings = fieldString(f, "settings");
+  fieldInt(f, "deployRev", out.deployRev);
+  fieldInt(f, "deployedRevision", out.revision);
   const char* b64 = f["program"]["stringValue"].as<const char*>();
   if (b64 && *b64) {
     size_t n = strlen(b64);
@@ -107,11 +107,11 @@ ProjectParse parseProjectDoc(const char* json, size_t len, ProjectDoc& out) {
     int32_t d = base64Decode(b64, n, out.program.data(), out.program.size());
     if (d < 0) {
       out.program.clear();
-      return ProjectParse::BadBase64;
+      return DeploymentParse::BadBase64;
     }
     out.program.resize((size_t)d);
   }
-  return ProjectParse::Ok;
+  return DeploymentParse::Ok;
 }
 
 std::string parseErrorMessage(const char* json, size_t len) {

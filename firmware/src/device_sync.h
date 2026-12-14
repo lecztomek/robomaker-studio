@@ -1,4 +1,4 @@
-// Cloud sync state machine (pairing, active project download, heartbeat).
+// Cloud sync state machine (pairing, deployment download, heartbeat).
 // Runs in its own FreeRTOS task so the VM/BLE loop never blocks.
 #pragma once
 #include <Arduino.h>
@@ -30,7 +30,7 @@ class DeviceSync {
   bool ensureToken();
   void handleUnpaired();
   void handlePaired(const cloudutil::DeviceDoc& d);
-  void downloadProject(const cloudutil::DeviceDoc& d);
+  void downloadDeployment(const cloudutil::DeviceDoc& d);
   void heartbeatIfDue();
   void setState(CloudStatus::State s);
   void setError(const char* msg);
@@ -50,6 +50,5 @@ class DeviceSync {
   uint32_t nextHeartbeatMs_ = 0;
   bool heartbeatDue_ = true;
   uint8_t failures_ = 0;
-  std::string rejectedProject_;
-  int64_t rejectedRev_ = -1;
+  int64_t rejectedDeployRev_ = -1;  // a deployRev that failed verification
 };

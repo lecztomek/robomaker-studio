@@ -124,7 +124,10 @@ FirebaseClient::Result FirebaseClient::refreshToken(std::string& newRt) {
 
 FirebaseClient::Result FirebaseClient::getDevice(cloudutil::DeviceDoc& out) {
   String resp;
-  int code = request("GET", docUrl(String("devices/") + uid_.c_str()), nullptr, nullptr, true, resp);
+  int code = request("GET",
+                     docUrl(String("devices/") + uid_.c_str()) +
+                         "?mask.fieldPaths=owner&mask.fieldPaths=name&mask.fieldPaths=deployRev",
+                     nullptr, nullptr, true, resp);
   if (code != 200) return fail(code, resp);
   if (!cloudutil::parseDeviceDoc(resp.c_str(), resp.length(), out)) {
     lastError_ = "device doc: bad JSON";
@@ -143,19 +146,21 @@ FirebaseClient::Result FirebaseClient::createPairing(const char* code) {
   return Result::Ok;
 }
 
-FirebaseClient::Result FirebaseClient::getProject(const std::string& id, cloudutil::ProjectDoc& out) {
-  String url = docUrl(String("projects/") + id.c_str()) +
-               "?mask.fieldPaths=program&mask.fieldPaths=title&mask.fieldPaths=vmVersion&mask.fieldPaths=revision";
+FirebaseClient::Result FirebaseClient::getDeployment(cloudutil::DeploymentDoc& out) {
+  String url = docUrl(String("devices/") + uid_.c_str()) +
+               "?mask.fieldPaths=deployRev&mask.fieldPaths=deployedProject&mask.fieldPaths=deployedTitle"
+               "&mask.fieldPaths=deployedRevision&mask.fieldPaths=program&mask.fieldPaths=panel"
+               "&mask.fieldPaths=settings";
   String resp;
   int code = request("GET", url, nullptr, nullptr, true, resp);
   if (code != 200) return fail(code, resp);
-  auto r = cloudutil::parseProjectDoc(resp.c_str(), resp.length(), out);
-  if (r == cloudutil::ProjectParse::BadJson) {
-    lastError_ = "project doc: bad JSON";
+  auto r = cloudutil::parseDeploymentDoc(resp.c_str(), resp.length(), out);
+  if (r == cloudutil::DeploymentParse::BadJson) {
+    lastError_ = "deployment: bad JSON";
     return Result::HttpError;
   }
-  if (r == cloudutil::ProjectParse::BadBase64) {
-    lastError_ = "project doc: bad base64";
+  if (r == cloudutil::DeploymentParse::BadBase64) {
+    lastError_ = "deployment: bad base64";
     return Result::HttpError;
   }
   return Result::Ok;

@@ -1,0 +1,8 @@
+{
+  "name": "panelcore",
+  "version": "0.1.0",
+  "description": "Pure logic of the live control panel: panel/settings JSON, bound outputs, state JSON, button-release bookkeeping",
+  "frameworks": "*",
+  "platforms": "*",
+  "dependencies": { "bblanchon/ArduinoJson": "^7" }
+}

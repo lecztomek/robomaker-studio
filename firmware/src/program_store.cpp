@@ -6,6 +6,10 @@
 static const char* kProgramPath = "/active.rbc";
 static const char* kTmpPath = "/active.tmp";
 static const char* kMetaPath = "/meta.json";
+static const char* kPanelPath = "/panel.json";
+static const char* kPanelTmp = "/panel.tmp";
+static const char* kSettingsPath = "/settings.json";
+static const char* kSettingsTmp = "/settings.tmp";
 
 static SemaphoreHandle_t gDecodeMutex = nullptr;
 
@@ -42,6 +46,50 @@ void ProgramStore::loadMetaFromFs() {
     m.close();
   }
   meta_.valid = meta_.size > 0;
+  panel_ = readText(kPanelPath);
+  settings_ = readText(kSettingsPath);
+}
+
+std::string ProgramStore::readText(const char* path) {
+  std::string s;
+  File f = LittleFS.open(path, "r");
+  if (!f) return s;
+  size_t n = f.size();
+  s.resize(n);
+  if (f.read((uint8_t*)&s[0], n) != n) s.clear();
+  f.close();
+  return s;
+}
+
+bool ProgramStore::writeFile(const char* path, const char* tmp, const uint8_t* data, size_t len) {
+  if (len == 0) {
+    LittleFS.remove(path);
+    return true;
+  }
+  File f = LittleFS.open(tmp, "w");
+  if (!f) return false;
+  size_t w = f.write(data, len);
+  f.close();
+  if (w != len) {
+    LittleFS.remove(tmp);
+    return false;
+  }
+  LittleFS.remove(path);
+  return LittleFS.rename(tmp, path);
+}
+
+std::string ProgramStore::panelText() {
+  xSemaphoreTake(mutex_, portMAX_DELAY);
+  std::string s = panel_;
+  xSemaphoreGive(mutex_);
+  return s;
+}
+
+std::string ProgramStore::settingsText() {
+  xSemaphoreTake(mutex_, portMAX_DELAY);
+  std::string s = settings_;
+  xSemaphoreGive(mutex_);
+  return s;
 }
 
 ProgramMeta ProgramStore::meta() {
@@ -51,21 +99,15 @@ ProgramMeta ProgramStore::meta() {
   return m;
 }
 
-bool ProgramStore::save(const uint8_t* data, size_t len, const ProgramMeta& meta) {
+bool ProgramStore::save(const uint8_t* data, size_t len, const ProgramMeta& meta, const std::string& panelJson,
+                        const std::string& settingsJson) {
   if (!mounted_) return false;
   xSemaphoreTake(mutex_, portMAX_DELAY);
   bool ok = false;
   do {
-    File f = LittleFS.open(kTmpPath, "w");
-    if (!f) break;
-    size_t w = f.write(data, len);
-    f.close();
-    if (w != len) {
-      LittleFS.remove(kTmpPath);
-      break;
-    }
-    LittleFS.remove(kProgramPath);
-    if (!LittleFS.rename(kTmpPath, kProgramPath)) break;
+    if (!writeFile(kProgramPath, kTmpPath, data, len)) break;
+    if (!writeFile(kPanelPath, kPanelTmp, (const uint8_t*)panelJson.data(), panelJson.size())) break;
+    if (!writeFile(kSettingsPath, kSettingsTmp, (const uint8_t*)settingsJson.data(), settingsJson.size())) break;
     JsonDocument doc;
     doc["project"] = meta.projectId;
     doc["rev"] = (int64_t)meta.rev;
@@ -79,10 +121,15 @@ bool ProgramStore::save(const uint8_t* data, size_t len, const ProgramMeta& meta
     meta_ = meta;
     meta_.valid = true;
     meta_.size = len;
+    panel_ = panelJson;
+    settings_ = settingsJson;
     ok = true;
   } while (false);
   xSemaphoreGive(mutex_);
-  if (ok) changed_ = true;
+  if (ok) {
+    version_++;
+    changed_ = true;
+  }
   return ok;
 }
 

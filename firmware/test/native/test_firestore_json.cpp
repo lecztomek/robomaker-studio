@@ -46,32 +46,37 @@ TEST_CASE("sign up / refresh responses") {
 TEST_CASE("device document") {
   std::string j = R"({"name":"projects/p/databases/(default)/documents/devices/u","fields":{
     "owner":{"stringValue":"own"},"name":{"stringValue":"Robot Ala"},
-    "activeProject":{"stringValue":"proj1"},"activeRev":{"integerValue":"1734100000123"},
+    "deployRev":{"integerValue":"1734100000123"},
     "pairedAt":{"timestampValue":"2026-01-01T00:00:00Z"}},"createTime":"x","updateTime":"y"})";
   DeviceDoc d;
   REQUIRE(parseDeviceDoc(j.c_str(), j.size(), d));
   CHECK(d.owner == "own");
   CHECK(d.name == "Robot Ala");
-  CHECK(d.activeProject == "proj1");
-  CHECK(d.activeRev == 1734100000123LL);
-  std::string noActive = R"({"fields":{"owner":{"stringValue":"o"},"activeRev":{"doubleValue":5}}})";
-  REQUIRE(parseDeviceDoc(noActive.c_str(), noActive.size(), d));
-  CHECK(d.activeProject == "");
-  CHECK(d.activeRev == 5);
+  CHECK(d.hasDeployRev);
+  CHECK(d.deployRev == 1734100000123LL);
+  std::string dbl = R"({"fields":{"owner":{"stringValue":"o"},"deployRev":{"doubleValue":5}}})";
+  REQUIRE(parseDeviceDoc(dbl.c_str(), dbl.size(), d));
+  CHECK(d.deployRev == 5);
+  std::string none = R"({"fields":{"owner":{"stringValue":"o"}}})";
+  REQUIRE(parseDeviceDoc(none.c_str(), none.size(), d));
+  CHECK_FALSE(d.hasDeployRev);
   CHECK_FALSE(parseDeviceDoc("not json", 8, d));
 }
 
-TEST_CASE("project document: base64 program decodes and verifies in RoboVM") {
+TEST_CASE("deployment document: base64 program decodes and verifies in RoboVM") {
   std::ifstream f(std::string(ROBOVM_VECTORS_DIR) + "/core.rbc", std::ios::binary);
   REQUIRE(f.good());
   std::vector<uint8_t> rbc((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-  std::string j = R"({"fields":{"title":{"stringValue":"Test"},"vmVersion":{"integerValue":"1"},"revision":{"integerValue":"7"},"program":{"stringValue":")" +
+  std::string j = R"({"fields":{"deployRev":{"integerValue":"1734100000123"},"deployedProject":{"stringValue":"p1"},"deployedTitle":{"stringValue":"Test"},"deployedRevision":{"integerValue":"7"},"panel":{"stringValue":"{\"cols\":12,\"rows\":7,\"widgets\":[]}"},"settings":{"stringValue":"{\"ir\":[]}"},"program":{"stringValue":")" +
                   b64(rbc) + R"("},"other":{"stringValue":"ignored"}}})";
-  ProjectDoc p;
-  REQUIRE(parseProjectDoc(j.c_str(), j.size(), p) == ProjectParse::Ok);
+  DeploymentDoc p;
+  REQUIRE(parseDeploymentDoc(j.c_str(), j.size(), p) == DeploymentParse::Ok);
+  CHECK(p.deployRev == 1734100000123LL);
+  CHECK(p.project == "p1");
   CHECK(p.title == "Test");
-  CHECK(p.vmVersion == 1);
   CHECK(p.revision == 7);
+  CHECK(p.panel == R"({"cols":12,"rows":7,"widgets":[]})");
+  CHECK(p.settings == R"({"ir":[]})");
   REQUIRE(p.program == rbc);
   robovm::Program* prog = new robovm::Program;
   const char* err = nullptr;
@@ -82,13 +87,15 @@ TEST_CASE("project document: base64 program decodes and verifies in RoboVM") {
   delete prog;
 }
 
-TEST_CASE("project document: empty program and bad base64") {
-  std::string e = R"({"fields":{"title":{"stringValue":"T"},"program":{"stringValue":""}}})";
-  ProjectDoc p;
-  REQUIRE(parseProjectDoc(e.c_str(), e.size(), p) == ProjectParse::Ok);
+TEST_CASE("deployment document: empty program / missing panel / bad base64") {
+  std::string e = R"({"fields":{"deployedTitle":{"stringValue":"T"},"program":{"stringValue":""}}})";
+  DeploymentDoc p;
+  REQUIRE(parseDeploymentDoc(e.c_str(), e.size(), p) == DeploymentParse::Ok);
   CHECK(p.program.empty());
+  CHECK(p.panel.empty());
+  CHECK(p.settings.empty());
   std::string b = R"({"fields":{"program":{"stringValue":"@@@@"}}})";
-  CHECK(parseProjectDoc(b.c_str(), b.size(), p) == ProjectParse::BadBase64);
+  CHECK(parseDeploymentDoc(b.c_str(), b.size(), p) == DeploymentParse::BadBase64);
 }
 
 TEST_CASE("commit bodies") {

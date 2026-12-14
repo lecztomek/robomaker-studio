@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "device_sync.h"
+#include "panel_server.h"
 #include "program_store.h"
 #include "robot_link.h"
 #include "vm_runner.h"
@@ -16,6 +17,7 @@ extern RobotLink Robot;
 extern VmRunner Vm;
 extern DeviceSync Sync;
 extern WifiPortal Portal;
+extern PanelServer Panel;
 
 String buildStatusJson() {
   JsonDocument doc;
@@ -43,6 +45,7 @@ String buildStatusJson() {
   ProgramMeta m = Programs.meta();
   JsonObject p = doc["project"].to<JsonObject>();
   p["loaded"] = m.valid;
+  p["hasPanel"] = Panel.hasPanel();
   p["id"] = m.projectId;
   p["title"] = m.title;
   p["revision"] = (int64_t)m.revision;
