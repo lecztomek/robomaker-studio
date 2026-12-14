@@ -1,6 +1,8 @@
 # Name,   Type, SubType, Offset,   Size,     Flags
-# 4 MB flash, no OTA: one big app partition + LittleFS (label "spiffs" is what LittleFS.begin() uses)
+# 4 MB flash with two app slots for future over-the-air updates (app ~1.45 MB, slot 1.875 MB)
+# and a small LittleFS for the cached program (label "spiffs" is what LittleFS.begin() uses).
 nvs,      data, nvs,     0x9000,   0x5000,
-phy_init, data, phy,     0xf000,   0x1000,
-factory,  app,  factory, 0x10000,  0x280000,
-spiffs,   data, spiffs,  0x290000, 0x170000,
+otadata,  data, ota,     0xe000,   0x2000,
+app0,     app,  ota_0,   0x10000,  0x1E0000,
+app1,     app,  ota_1,   0x1F0000, 0x1E0000,
+spiffs,   data, spiffs,  0x3D0000, 0x30000,
