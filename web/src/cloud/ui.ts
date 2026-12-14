@@ -351,7 +351,7 @@ export class CloudUi {
     await this.flush();
     const title = prompt("Nazwa nowego projektu:", "Mój projekt");
     if (!title) return;
-    const data: ProjectData = { blocks: {}, panel: { cols: 12, rows: 7, widgets: [] }, settings: this.ed.current().data.settings };
+    const data: ProjectData = { blocks: {}, panel: { cols: 12, rows: 7, widgets: [] }, settings: {} }; // default calibration: each project keeps its own
     $<HTMLDialogElement>("projectsDialog").close();
     await this.openNew(title, data);
   }
