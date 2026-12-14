@@ -490,3 +490,17 @@ details.flasher ol { padding-left: 20px; line-height: 1.5; }
 .qr { width: 180px; margin: 6px 0; }
 .qr.small { width: 130px; }
 .qr svg { width: 100%; height: auto; display: block; }
+/* Fixed heights: emoji glyphs (e.g. 🎛 on Windows) must not make one tab/button taller. */
+.maintabs button,
+header button,
+header select,
+.simhead button {
+  height: 32px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.maintabs .title { height: 32px; }
