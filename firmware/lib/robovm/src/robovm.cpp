@@ -243,7 +243,14 @@ void VM::start(uint32_t nowMs) {
   memset(listData_, 0, sizeof(listData_));
   memset(listLength_, 0, sizeof(listLength_));
   for (auto& t : threads_) t.active = false;
-  rng_ = seed_ ? seed_ : 1;
+  // MurmurHash3 fmix32 – must match mixSeed() in shared/robovm/src/vm.ts.
+  uint32_t h = seed_;
+  h ^= h >> 16;
+  h *= 0x85ebca6bu;
+  h ^= h >> 13;
+  h *= 0xc2b2ae35u;
+  h ^= h >> 16;
+  rng_ = h ? h : 1;
   startMs_ = nowMs;
   now_ = nowMs;
   error_ = Error::None;

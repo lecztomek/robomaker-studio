@@ -76,7 +76,7 @@ IR sensor `s` = controller `s / 2`, sensor `s % 2`.
 
 | Group | Natives |
 |---|---|
-| Motors | `motor.run(motor, power%)`, `motor.runFor(motor, power%, ms)`, `motor.stop(motor)`, `motor.stopAll()` – power −100..100, sign = direction |
+| Motors | `motor.run(motor, power%)`, `motor.runFor(motor, power%, ms)`, `motor.stop(motor)`, `motor.stopAll()` – power −100..100 (the host clamps larger values), sign = direction |
 | Sensors | `ir.intensity(s)`, `ir.raw(s)`, `ir.ambient(s)`, `touch.pressed(controller)` |
 | Sound | `sound.play(controller, sample, loop)`, `sound.stop(controller)` |
 | Panel | `panel.set(widget, value)`, `panel.get(widget)` |

@@ -39,6 +39,18 @@ class Thread {
   readonly frames = new Int32Array(LIMITS.callDepth * 3); // retPc, fp, func
 }
 
+// MurmurHash3 fmix32: spreads small seeds so the first random numbers are
+// not correlated (plain xorshift32 starts badly from seeds like 1, 2, 3).
+export function mixSeed(seed: number): number {
+  let h = seed >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0 || 1;
+}
+
 // NaN never enters the VM.
 const num = (x: number) => (x !== x ? 0 : x);
 
@@ -81,7 +93,7 @@ export class RoboVM {
     this.listData.fill(0);
     this.listLength.fill(0);
     for (const t of this.threads) t.active = false;
-    this.rng = this.seed >>> 0 || 1;
+    this.rng = mixSeed(this.seed);
     this.startMs = nowMs >>> 0;
     this.now = this.startMs;
     this.error = null;

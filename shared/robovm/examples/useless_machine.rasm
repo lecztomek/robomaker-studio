@@ -1,0 +1,164 @@
+; Useless machine – switch it on and the robot switches it off again.
+;
+; Build: a lever made of bricks presses the touch sensor while it is "ON".
+;        Motor M1 drives an arm that pushes the lever back to "OFF".
+;        IR sensor 1 looks at the arm and sees it only in the home position.
+;
+; Personality: every time it picks a random mood –
+;   1 = hesitates (waits 1.5 s – maybe you give up first),
+;   2 = peeks out, hides, then does it,
+;   3, 4 = just does it.
+; After 5 switches it gets angry: full speed and a sound.
+;
+; Blocks:
+;   kiedy program startuje
+;     powtarzaj zawsze
+;       czekaj aż [czujnik dotyku naciśnięty]
+;       zmień [ile razy] o 1
+;       reaguj (losowo 1..4)
+;
+;   funkcja reaguj (nastrój)
+;     jeżeli nastrój = 1: czekaj 1500 ms, inaczej czekaj 200 ms
+;     jeżeli NIE [czujnik dotyku naciśnięty]: zakończ      (człowiek się poddał)
+;     jeżeli nastrój = 2: wysuń ramię 40 % na 300 ms, schowaj, czekaj
+;     jeżeli [ile razy] > 5: prędkość 100 %, zagraj dźwięk 2, inaczej prędkość 60 %
+;     wyłącz przełącznik (prędkość)
+;
+;   funkcja wyłącz przełącznik (prędkość)
+;     silnik M1 moc prędkość
+;     czekaj aż NIE [czujnik dotyku naciśnięty] (najwyżej 2 s)
+;     silnik M1 moc −50 %
+;     czekaj aż IR 1 > 200 (ramię w domu, najwyżej 2 s)
+;     zatrzymaj silnik M1
+
+.const ARM 0          ; motor M1
+.const SWITCH 0       ; touch sensor of controller 1
+.const HOME_IR 0      ; IR sensor 1
+.const HOME 200       ; IR intensity when the arm is home
+.const TIMEOUT 2000   ; safety limit for each arm move, ms
+
+.global presses
+
+.func main
+loop:
+    push SWITCH
+    native touch.pressed
+    jnz on
+    push 10
+    wait
+    jmp loop
+on:
+    load presses
+    push 1
+    add
+    store presses
+    push 1
+    push 4
+    native math.random
+    call react
+    pop
+    jmp loop
+.end
+
+.func react mood
+.local speed
+    load mood
+    push 1
+    eq
+    jz quick
+    push 1500           ; hesitate
+    wait
+    jmp check
+quick:
+    push 200
+    wait
+check:
+    push SWITCH
+    native touch.pressed
+    jz gaveUp           ; switched off by the human – nothing to do
+
+    load mood
+    push 2
+    eq
+    jz go
+    push ARM            ; peek out ...
+    push 40
+    push 300
+    native motor.runFor
+    push 300
+    wait
+    push ARM            ; ... and hide
+    push -40
+    push 300
+    native motor.runFor
+    push 800
+    wait
+go:
+    push 60
+    store speed
+    load presses
+    push 5
+    gt
+    jz calm
+    push 100            ; angry
+    store speed
+    push 0
+    push 2
+    push 0
+    native sound.play
+calm:
+    load speed
+    call switchOff
+    ret
+gaveUp:
+    push 0
+    ret
+.end
+
+.func switchOff speed
+.local t0
+    push ARM
+    load speed
+    native motor.run
+    native time.ms
+    store t0
+out:
+    push SWITCH
+    native touch.pressed
+    jz back             ; lever is OFF
+    native time.ms
+    load t0
+    sub
+    push TIMEOUT
+    gt
+    jnz back            ; stuck – give up and go home
+    yield
+    jmp out
+back:
+    push ARM
+    push -50
+    native motor.run
+    native time.ms
+    store t0
+home:
+    push HOME_IR
+    native ir.intensity
+    push HOME
+    gt
+    jnz done
+    native time.ms
+    load t0
+    sub
+    push TIMEOUT
+    gt
+    jnz done
+    yield
+    jmp home
+done:
+    push ARM
+    native motor.stop
+    push 0
+    ret
+.end
+
+.on start main

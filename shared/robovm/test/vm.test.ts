@@ -384,3 +384,42 @@ test("example: reaction game measures time to touch", () => {
   assert.equal(host.panel.get(1), 250);
   assert.equal(host.panel.get(2), 250);
 });
+
+test("example: useless machine switches itself off", () => {
+  const { vm, host, g } = boot(example("useless_machine"), 5);
+  // Mechanics: arm position 0 (home) .. 100 (hits the lever).
+  let arm = 0;
+  let lever = false;
+  const sim = (ms: number) => {
+    for (let i = 0; i < ms; i++) {
+      host.now++;
+      arm = Math.max(0, Math.min(100, arm + host.power(0) * 0.002));
+      if (arm >= 100) lever = false; // arm pushed the lever back
+      host.touch[0] = lever;
+      host.irOn[0] = arm < 3 ? 500 : 0;
+      vm.tick(host.now);
+    }
+  };
+  host.irOn[0] = 500;
+  sim(100);
+  for (let round = 1; round <= 7; round++) {
+    lever = true;
+    sim(6000);
+    assert.equal(lever, false, `round ${round}: lever still on`);
+    assert.ok(arm < 3, `round ${round}: arm not home`);
+    assert.equal(host.power(0), 0);
+  }
+  assert.equal(g("presses"), 7);
+  assert.ok(host.callsOf("sound.play").length >= 1); // got angry
+  assert.equal(vm.state, "running");
+});
+
+test("example: useless machine does nothing if you switch off first", () => {
+  const { vm, host } = boot(example("useless_machine"), 1);
+  host.irOn[0] = 500;
+  host.touch[0] = true;
+  for (let t = 1; t <= 50; t++) vm.tick((host.now = t));
+  host.touch[0] = false; // human gives up quickly
+  for (let t = 51; t <= 3000; t++) vm.tick((host.now = t));
+  assert.equal(host.callsOf("motor.run").length + host.callsOf("motor.runFor").length, 0);
+});

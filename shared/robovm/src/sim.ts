@@ -18,6 +18,7 @@ export class SimHost implements Host {
   touch = [false];
   readonly panel = new Map<number, number>();
   readonly motorPower = [0, 0, 0];
+  readonly motorUntil = [Infinity, Infinity, Infinity]; // end of a motor.runFor
   stopped = 0;
   strings: string[] = [];
 
@@ -27,7 +28,8 @@ export class SimHost implements Host {
     switch (n.name) {
       case "motor.run":
       case "motor.runFor":
-        this.motorPower[args[0]] = args[1];
+        this.motorPower[args[0]] = Math.max(-100, Math.min(100, args[1]));
+        this.motorUntil[args[0]] = n.name === "motor.runFor" ? this.now + args[2] : Infinity;
         return;
       case "motor.stop":
         this.motorPower[args[0]] = 0;
@@ -60,6 +62,11 @@ export class SimHost implements Host {
   onStop(): void {
     this.stopped++;
     this.motorPower.fill(0);
+  }
+
+  // Effective motor power now (a motor.runFor has ended by itself).
+  power(motor: number): number {
+    return this.now < this.motorUntil[motor] ? this.motorPower[motor] : 0;
   }
 
   callsOf(name: string): HostCall[] {

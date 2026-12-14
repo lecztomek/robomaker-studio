@@ -74,7 +74,7 @@
     { "code": 96, "name": "BROADCAST", "operands": ["u8"], "pops": 0, "pushes": 0, "doc": "Start the handlers of message id." }
   ],
   "natives": [
-    { "id": 0,  "name": "motor.run",     "host": true,  "args": ["motor", "power"], "returns": false, "doc": "Run until changed. power -100..100 %, sign = direction, 0 = brake." },
+    { "id": 0,  "name": "motor.run",     "host": true,  "args": ["motor", "power"], "returns": false, "doc": "Run until changed. power -100..100 % (clamped), sign = direction, 0 = brake." },
     { "id": 1,  "name": "motor.runFor",  "host": true,  "args": ["motor", "power", "ms"], "returns": false, "doc": "Run for ms, does not wait." },
     { "id": 2,  "name": "motor.stop",    "host": true,  "args": ["motor"], "returns": false, "doc": "Brake one motor." },
     { "id": 3,  "name": "motor.stopAll", "host": true,  "args": [], "returns": false, "doc": "Brake all motors on all controllers." },
@@ -85,7 +85,7 @@
     { "id": 8,  "name": "sound.play",    "host": true,  "args": ["controller", "sample", "loop"], "returns": false, "doc": "Play a built-in sample." },
     { "id": 9,  "name": "sound.stop",    "host": true,  "args": ["controller"], "returns": false, "doc": "Stop sound." },
     { "id": 10, "name": "time.ms",       "host": false, "args": [], "returns": true, "doc": "Milliseconds since program start." },
-    { "id": 11, "name": "math.random",   "host": false, "args": ["min", "max"], "returns": true, "doc": "Random integer, min..max inclusive." },
+    { "id": 11, "name": "math.random",   "host": false, "args": ["min", "max"], "returns": true, "doc": "Random integer, min..max inclusive (xorshift32, seed mixed with fmix32)." },
     { "id": 12, "name": "math.abs",      "host": false, "args": ["x"], "returns": true, "doc": "|x|" },
     { "id": 13, "name": "math.sqrt",     "host": false, "args": ["x"], "returns": true, "doc": "Square root; negative gives 0." },
     { "id": 14, "name": "math.sin",      "host": false, "args": ["deg"], "returns": true, "doc": "Sine of degrees." },
