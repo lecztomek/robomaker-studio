@@ -1,0 +1,22 @@
+{
+  "name": "@robomaker/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "media": "node -e \"require('fs').cpSync('node_modules/blockly/media','public/blockly-media',{recursive:true})\"",
+    "dev": "npm run media && vite",
+    "build": "npm run media && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "blockly": "^13.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.3"
+  }
+}

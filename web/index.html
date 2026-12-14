@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RoboMaker Studio</title>
+  </head>
+  <body>
+    <header>
+      <span class="logo">🤖 RoboMaker Studio</span>
+      <input id="title" class="title" aria-label="Nazwa projektu" />
+      <select id="examples" aria-label="Przykłady">
+        <option value="">Przykłady…</option>
+      </select>
+      <span class="spacer"></span>
+      <button id="run" class="run">▶ Uruchom</button>
+      <button id="stop" class="stop" disabled>■ Stop</button>
+      <button id="showCode">Kod</button>
+      <button id="showSettings">Czujniki</button>
+    </header>
+    <main>
+      <div id="blockly"></div>
+      <aside id="sim">
+        <section>
+          <h2>Symulator</h2>
+          <div id="status" class="status">Zatrzymany</div>
+          <div id="problems" class="problems"></div>
+        </section>
+        <section>
+          <h3>Silniki</h3>
+          <div id="motors"></div>
+        </section>
+        <section>
+          <h3>Czujniki</h3>
+          <div id="sensors"></div>
+          <div class="touch">
+            <button id="touch">✋ Dotyk (przytrzymaj)</button>
+            <label><input type="checkbox" id="touchLock" /> na stałe</label>
+          </div>
+        </section>
+        <section>
+          <h3>Konsola</h3>
+          <div id="console" class="console"></div>
+        </section>
+      </aside>
+    </main>
+
+    <dialog id="codeDialog">
+      <h2>Kod dla robota</h2>
+      <p id="codeInfo"></p>
+      <div class="tabs">
+        <button data-tab="listing" class="active">Instrukcje</button>
+        <button data-tab="asm">Asembler</button>
+        <button data-tab="hex">Bajty</button>
+      </div>
+      <pre id="codeView"></pre>
+      <form method="dialog"><button>Zamknij</button></form>
+    </dialog>
+
+    <dialog id="settingsDialog">
+      <h2>Czujniki</h2>
+      <p>
+        Ustaw, co czujnik IR pokazuje, gdy <b>nic nie widzi</b> i gdy <b>widzi</b>. Najprościej: ustaw suwak
+        w symulatorze (albo podłóż przedmiot pod prawdziwy czujnik) i kliknij „naucz”.
+      </p>
+      <div id="irSettings"></div>
+      <label class="row">
+        Limit czasu dla „silnik … aż” (s)
+        <input type="number" id="timeout" min="1" max="60" step="1" />
+      </label>
+      <form method="dialog"><button>Gotowe</button></form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
