@@ -389,6 +389,7 @@ function renderSettings() {
   };
 }
 $("showSettings").addEventListener("click", () => {
+  $("settingsProject").textContent = `„${project.title}”`;
   renderSettings();
   $<HTMLDialogElement>("settingsDialog").showModal();
 });

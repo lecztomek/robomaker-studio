@@ -16,7 +16,7 @@
       <button id="run" class="run">▶ Uruchom</button>
       <button id="stop" class="stop" disabled>■ Stop</button>
       <button id="showCode">Kod</button>
-      <button id="showSettings">Czujniki</button>
+      <button id="showSettings" title="Kalibracja czujników tego projektu">⚙ Kalibracja</button>
       <button id="projectsBtn">📁 Projekty</button>
       <button id="robotsBtn">🤖 Roboty</button>
       <span id="cloudStatus" class="cloud-status"></span>
@@ -109,7 +109,8 @@
     </dialog>
 
     <dialog id="settingsDialog">
-      <h2>Czujniki</h2>
+      <h2>Kalibracja czujników</h2>
+      <p class="muted">Dla projektu <b id="settingsProject"></b> – zapisuje się razem z projektem i trafia do robota w programie.</p>
       <p>
         Ustaw, co czujnik IR pokazuje, gdy <b>nic nie widzi</b> i gdy <b>widzi</b>. Najprościej: ustaw suwak
         w symulatorze (albo podłóż przedmiot pod prawdziwy czujnik) i kliknij „naucz”.
