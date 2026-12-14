@@ -3,6 +3,8 @@
 import { assemble } from "../../shared/robovm/src/assembler.ts";
 import type { AssembleResult } from "../../shared/robovm/src/assembler.ts";
 import type { ProjectSettings } from "./settings.ts";
+import type { Panel, WidgetType } from "./panel/model.ts";
+import { EMPTY_PANEL } from "./panel/model.ts";
 import { irThreshold } from "./settings.ts";
 
 export interface BlockJson {
@@ -46,7 +48,7 @@ interface FnCtx {
   isFunction: boolean; // "Moje bloczki" (RET) vs event handler (HALT)
 }
 
-export function compile(ws: WorkspaceJson, settings: ProjectSettings): CompileResult {
+export function compile(ws: WorkspaceJson, settings: ProjectSettings, panel: Panel = EMPTY_PANEL): CompileResult {
   const warnings: string[] = [];
   const out: string[] = [];
   const globals = new Map<string, string>(); // variable id -> global name
@@ -62,6 +64,15 @@ export function compile(ws: WorkspaceJson, settings: ProjectSettings): CompileRe
   };
 
   const top = (ws.blocks?.blocks ?? []).filter((b) => b.enabled !== false);
+
+  // Panel widget referenced by a block; must exist and have the right type.
+  const widget = (b: BlockJson, ...types: WidgetType[]): number => {
+    const id = Number(field(b, "WIDGET"));
+    const w = panel.widgets.find((x) => x.id === id);
+    if (!w) throw new CompileError("Wybierz element panelu w bloczku (może został usunięty z Panelu?).");
+    if (!types.includes(w.type)) throw new CompileError(`„${w.label}” to inny rodzaj elementu panelu.`);
+    return id;
+  };
 
   // Pass 1: procedure signatures.
   for (const b of top) {
@@ -165,6 +176,12 @@ export function compile(ws: WorkspaceJson, settings: ProjectSettings): CompileRe
       }
       case "rm_touch_pressed":
         emit("push 0", "native touch.pressed");
+        return;
+      case "rm_widget_on":
+        emit(`push ${widget(b, "button", "toggle")}`, "native panel.get", "push 0", "ne");
+        return;
+      case "rm_widget_value":
+        emit(`push ${widget(b, "slider", "number")}`, "native panel.get");
         return;
       case "rm_time":
         emit("native time.ms", "push 1000", "div");
@@ -335,6 +352,19 @@ export function compile(ws: WorkspaceJson, settings: ProjectSettings): CompileRe
         expr(input(b, "VALUE"));
         emit("native log.value");
         return;
+      case "rm_lamp":
+        emit(`push ${widget(b, "lamp")}`, `push ${field(b, "STATE") === "1" ? 1 : 0}`, "native panel.set");
+        return;
+      case "rm_lamp_set":
+        emit(`push ${widget(b, "lamp")}`);
+        expr(input(b, "COND"));
+        emit("native panel.set");
+        return;
+      case "rm_display":
+        emit(`push ${widget(b, "display")}`);
+        expr(input(b, "VALUE"));
+        emit("native panel.set");
+        return;
       default:
         throw new CompileError(`Bloczek „${b.type}” nie może być tu użyty.`);
     }
@@ -354,6 +384,16 @@ export function compile(ws: WorkspaceJson, settings: ProjectSettings): CompileRe
   const watches: { cond: (b?: undefined) => void; rising: boolean; message: string }[] = [];
   const errors: string[] = [];
   let handlerNo = 0;
+  // Button / toggle edges: widget -> messages to send on 1 / on 0.
+  const edges = new Map<number, { on: string[]; off: string[] }>();
+  const eventHandler = (b: BlockJson) => {
+    const name = `h${handlerNo++}`;
+    fn(name, [], () => {
+      stmts(b.next?.block);
+      emit("halt");
+    }, false);
+    return name;
+  };
 
   for (const b of top) {
     try {
@@ -398,6 +438,22 @@ export function compile(ws: WorkspaceJson, settings: ProjectSettings): CompileRe
           });
           break;
         }
+        case "rm_on_button":
+        case "rm_on_toggle": {
+          const id = widget(b, b.type === "rm_on_button" ? "button" : "toggle");
+          const message = `_p${id}_${field(b, "EDGE") === "ON" ? "on" : "off"}_${handlerNo}`;
+          const name = eventHandler(b);
+          handlers.push(`.on message ${message} ${name}`);
+          if (!edges.has(id)) edges.set(id, { on: [], off: [] });
+          edges.get(id)![field(b, "EDGE") === "ON" ? "on" : "off"].push(message);
+          messages.set(message, message);
+          break;
+        }
+        case "rm_on_change": {
+          const id = widget(b, "slider", "number");
+          handlers.push(`.on panel ${id} ${eventHandler(b)}`);
+          break;
+        }
         case "procedures_defnoreturn":
         case "procedures_defreturn": {
           const p = procs.get(field(b, "NAME"))!;
@@ -424,6 +480,19 @@ export function compile(ws: WorkspaceJson, settings: ProjectSettings): CompileRe
       if (e instanceof CompileError) errors.push(e.message);
       else throw e;
     }
+  }
+
+  // A tiny dispatcher per button / toggle turns its value into press / release
+  // messages, so a release never interrupts a running "pressed" script.
+  for (const [id, e] of edges) {
+    fn(`p${id}`, ["value"], () => {
+      emit("load value", "jz off");
+      for (const m of e.on) emit(`broadcast ${m}`);
+      emit("halt", "off:");
+      for (const m of e.off) emit(`broadcast ${m}`);
+      emit("halt");
+    }, false);
+    handlers.push(`.on panel ${id} p${id}`);
   }
 
   // One watcher thread for all sensor events: fires the handler on the edge.

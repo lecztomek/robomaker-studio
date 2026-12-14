@@ -64,6 +64,14 @@ VM mapping: input widgets fire `panel <widget>` events with the value
 (button / checkbox `1`/`0`, slider / number field the value); outputs use
 `panel.set`.
 
+Implementation (web): the designer is a 12×7 grid (tab "Panel"); widgets are
+dragged to snap to cells and edited in the side form (label, key, min/max/step,
+start value, sensor link, size). Button/checkbox events compile to a small
+dispatcher per widget (`.on panel id`) that broadcasts internal
+`_p{id}_on|off_n` messages, so releasing a button never interrupts the
+"pressed" script. "Otwórz panel sterowania" opens the live panel next to the
+simulator; it is the same renderer (`web/src/panel/view.ts`) the ESP will serve.
+
 ## Examples
 
 Useless machine:

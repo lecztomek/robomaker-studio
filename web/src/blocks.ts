@@ -1,5 +1,19 @@
 // Block definitions (Polish labels) and the toolbox. See docs/blocks.md.
 // Kept free of Blockly imports so the compiler and tests can share the ids.
+import type { Panel, WidgetType } from "./panel/model.ts";
+import { EMPTY_PANEL } from "./panel/model.ts";
+
+// Panel widget dropdowns read the current panel through this provider.
+let panelProvider: () => Panel = () => EMPTY_PANEL;
+export function setPanelProvider(p: () => Panel): void {
+  panelProvider = p;
+}
+const widgets =
+  (...types: WidgetType[]) =>
+  (): [string, string][] => {
+    const ws = panelProvider().widgets.filter((w) => types.includes(w.type));
+    return ws.length ? ws.map((w) => [w.label || `#${w.id}`, String(w.id)]) : [["(dodaj w Panelu)", "-1"]];
+  };
 
 export const COLORS = {
   events: "#d9a21b",
@@ -11,6 +25,7 @@ export const COLORS = {
   functions: "#995ba5",
   sound: "#8e5bd8",
   messages: "#c94f6d",
+  panel: "#2c9cc4",
 };
 
 const IR = [
@@ -69,6 +84,96 @@ export const BLOCK_DEFS = [
     message0: "kiedy dostanę wiadomość %1",
     args0: [{ type: "field_input", name: "MESSAGE", text: "start" }],
     colour: COLORS.events,
+  }),
+
+  // --- panel ---
+  hat({
+    type: "rm_on_button",
+    message0: "kiedy %1 %2",
+    args0: [
+      { type: "field_dropdown", name: "WIDGET", options: widgets("button") },
+      {
+        type: "field_dropdown",
+        name: "EDGE",
+        options: [
+          ["naciśnięty", "ON"],
+          ["puszczony", "OFF"],
+        ],
+      },
+    ],
+    colour: COLORS.panel,
+  }),
+  hat({
+    type: "rm_on_toggle",
+    message0: "kiedy %1 %2",
+    args0: [
+      { type: "field_dropdown", name: "WIDGET", options: widgets("toggle") },
+      {
+        type: "field_dropdown",
+        name: "EDGE",
+        options: [
+          ["zaznaczony", "ON"],
+          ["odznaczony", "OFF"],
+        ],
+      },
+    ],
+    colour: COLORS.panel,
+  }),
+  hat({
+    type: "rm_on_change",
+    message0: "kiedy zmieni się %1",
+    args0: [{ type: "field_dropdown", name: "WIDGET", options: widgets("slider", "number") }],
+    colour: COLORS.panel,
+  }),
+  {
+    type: "rm_widget_on",
+    message0: "%1 włączony",
+    args0: [{ type: "field_dropdown", name: "WIDGET", options: widgets("button", "toggle") }],
+    output: "Boolean",
+    colour: COLORS.panel,
+    tooltip: "Przycisk jest wciśnięty albo przełącznik zaznaczony",
+  },
+  {
+    type: "rm_widget_value",
+    message0: "wartość %1",
+    args0: [{ type: "field_dropdown", name: "WIDGET", options: widgets("slider", "number") }],
+    output: "Number",
+    colour: COLORS.panel,
+  },
+  stmt({
+    type: "rm_lamp",
+    message0: "lampka %1 %2",
+    args0: [
+      { type: "field_dropdown", name: "WIDGET", options: widgets("lamp") },
+      {
+        type: "field_dropdown",
+        name: "STATE",
+        options: [
+          ["zapal", "1"],
+          ["zgaś", "0"],
+        ],
+      },
+    ],
+    colour: COLORS.panel,
+  }),
+  stmt({
+    type: "rm_lamp_set",
+    message0: "lampka %1 świeci, gdy %2",
+    args0: [
+      { type: "field_dropdown", name: "WIDGET", options: widgets("lamp") },
+      { type: "input_value", name: "COND", check: "Boolean" },
+    ],
+    colour: COLORS.panel,
+  }),
+  stmt({
+    type: "rm_display",
+    message0: "pokaż %1 na %2",
+    args0: [
+      { type: "input_value", name: "VALUE" },
+      { type: "field_dropdown", name: "WIDGET", options: widgets("display") },
+    ],
+    inputsInline: true,
+    colour: COLORS.panel,
   }),
 
   // --- motors ---
@@ -222,6 +327,21 @@ export const TOOLBOX = {
         { kind: "block", type: "rm_on_ir" },
         { kind: "block", type: "rm_on_touch" },
         { kind: "block", type: "rm_on_message" },
+      ],
+    },
+    {
+      kind: "category",
+      name: "Panel",
+      colour: COLORS.panel,
+      contents: [
+        { kind: "block", type: "rm_on_button" },
+        { kind: "block", type: "rm_on_toggle" },
+        { kind: "block", type: "rm_on_change" },
+        { kind: "block", type: "rm_widget_on" },
+        { kind: "block", type: "rm_widget_value" },
+        { kind: "block", type: "rm_lamp" },
+        { kind: "block", type: "rm_lamp_set", inputs: { COND: { block: { type: "rm_touch_pressed" } } } },
+        { kind: "block", type: "rm_display", inputs: { VALUE: num(0) } },
       ],
     },
     {

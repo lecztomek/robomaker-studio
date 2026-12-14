@@ -1,7 +1,11 @@
 import "./style.css";
 import * as Blockly from "blockly";
 import * as pl from "blockly/msg/pl";
-import { BLOCK_DEFS, TOOLBOX } from "./blocks.ts";
+import { BLOCK_DEFS, TOOLBOX, setPanelProvider } from "./blocks.ts";
+import type { Panel } from "./panel/model.ts";
+import { EMPTY_PANEL, WIDGETS } from "./panel/model.ts";
+import { PanelView } from "./panel/view.ts";
+import { Designer } from "./panel/designer.ts";
 import { compile } from "./compiler.ts";
 import type { CompileResult, WorkspaceJson } from "./compiler.ts";
 import { EXAMPLES } from "./examples.ts";
@@ -17,6 +21,7 @@ import { disassemble, hexDump } from "../../shared/robovm/src/disassembler.ts";
 interface Project {
   title: string;
   blocks: WorkspaceJson;
+  panel: Panel;
   settings: ProjectSettings;
 }
 
@@ -26,9 +31,16 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 function loadProject(): Project {
   try {
     const p = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "");
-    if (p?.blocks) return { title: p.title ?? "Mój projekt", blocks: p.blocks, settings: { ...structuredClone(DEFAULT_SETTINGS), ...p.settings } };
+    if (p?.blocks)
+      return {
+        title: p.title ?? "Mój projekt",
+        blocks: p.blocks,
+        panel: p.panel ?? structuredClone(EMPTY_PANEL),
+        settings: { ...structuredClone(DEFAULT_SETTINGS), ...p.settings },
+      };
   } catch {}
-  return { title: EXAMPLES[0].title, blocks: EXAMPLES[0].blocks, settings: structuredClone(DEFAULT_SETTINGS) };
+  const e = EXAMPLES[0];
+  return { title: e.title, blocks: e.blocks, panel: structuredClone(e.panel ?? EMPTY_PANEL), settings: structuredClone(DEFAULT_SETTINGS) };
 }
 
 let project = loadProject();
@@ -39,6 +51,7 @@ let runningAsm = ""; // program currently in the simulator
 
 Blockly.setLocale(pl as unknown as Record<string, string>);
 Blockly.defineBlocksWithJsonArray(BLOCK_DEFS);
+setPanelProvider(() => project.panel);
 
 const workspace = Blockly.inject("blockly", {
   toolbox: TOOLBOX as Blockly.utils.toolbox.ToolboxDefinition,
@@ -61,7 +74,7 @@ function save() {
 }
 
 function recompile() {
-  compiled = compile(Blockly.serialization.workspaces.save(workspace) as WorkspaceJson, project.settings);
+  compiled = compile(Blockly.serialization.workspaces.save(workspace) as WorkspaceJson, project.settings, project.panel);
   const box = $("problems");
   box.innerHTML = "";
   for (const e of compiled.errors) box.append(Object.assign(document.createElement("div"), { textContent: "⚠ " + e }));
@@ -96,7 +109,9 @@ examples.addEventListener("change", () => {
   if (!e || !confirm(`Wczytać przykład „${e.title}”? Obecne bloczki zostaną zastąpione.\n\n${e.description}`)) return;
   stop();
   project.title = titleInput.value = e.title;
+  project.panel = structuredClone(e.panel ?? EMPTY_PANEL);
   loadBlocks(e.blocks);
+  panelChanged();
 });
 
 // ------------------------------------------------------------ simulator ---
@@ -138,6 +153,7 @@ function run() {
   runningAsm = compiled.asm;
   host = new SimHost();
   const seen = { log: 0, sound: 0 };
+  for (const [id, v] of livePanel.values) host.panel.set(id, v);
   vm = new RoboVM(compiled.result.program, host, (Math.random() * 0xffffffff) >>> 0);
   t0 = performance.now();
   vm.start(0);
@@ -227,9 +243,72 @@ function render() {
     s.badge.classList.toggle("on", sees);
     s.value.textContent = String(irValue[i]);
   });
+  for (const w of project.panel.widgets) {
+    if (WIDGETS[w.type].input) continue;
+    livePanel.set(w.id, outputValue(w.id, w.bind ?? ""));
+  }
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
+
+// --------------------------------------------------------------- panel ---
+
+// Value shown by an output widget: a sensor it is linked to, or the program.
+function outputValue(id: number, bind: string): number {
+  const touch = touchHeld || $<HTMLInputElement>("touchLock").checked;
+  switch (bind) {
+    case "ir0.sees":
+    case "ir1.sees": {
+      const i = bind === "ir0.sees" ? 0 : 1;
+      return irValue[i] > irThreshold(project.settings.ir[i]) ? 1 : 0;
+    }
+    case "ir0.brightness":
+    case "ir1.brightness": {
+      const i = bind === "ir0.brightness" ? 0 : 1;
+      const { dark, light } = project.settings.ir[i];
+      return Math.round(Math.max(0, Math.min(100, ((irValue[i] - dark) * 100) / (light - dark || 1))));
+    }
+    case "touch":
+      return touch ? 1 : 0;
+  }
+  return vm ? (host.panel.get(id) ?? 0) : 0;
+}
+
+let livePanel = new PanelView($("liveGrid"), project.panel, { mode: "live", onInput: panelInput });
+
+function panelInput(id: number, value: number) {
+  host.panel.set(id, value);
+  vm?.emit(1, id, value);
+}
+
+const designer = new Designer($("designerGrid"), $("palette"), $("props"), () => project.panel, () => panelChanged());
+
+function panelChanged() {
+  save();
+  livePanel.destroy();
+  livePanel = new PanelView($("liveGrid"), project.panel, { mode: "live", onInput: panelInput });
+  designer.render();
+  // Refresh widget names shown in blocks.
+  for (const b of workspace.getAllBlocks(false)) {
+    const f = b.getField("WIDGET") as (Blockly.Field & { forceRerender?: () => void }) | null;
+    f?.forceRerender?.();
+  }
+  recompile();
+}
+
+$("openPanel").addEventListener("click", () => $<HTMLDialogElement>("liveDialog").show());
+$("closePanel").addEventListener("click", () => $<HTMLDialogElement>("liveDialog").close());
+
+document.querySelectorAll<HTMLButtonElement>(".maintabs button").forEach((b) =>
+  b.addEventListener("click", () => {
+    const panelView = b.dataset.view === "panel";
+    document.querySelectorAll(".maintabs button").forEach((x) => x.classList.toggle("active", x === b));
+    $("blockly").hidden = panelView;
+    $("designer").hidden = !panelView;
+    if (panelView) designer.render();
+    else Blockly.svgResize(workspace);
+  }),
+);
 
 // ---------------------------------------------------------- code dialog ---
 

@@ -1,5 +1,6 @@
 // Example projects as Blockly workspace JSON.
 import type { BlockJson, WorkspaceJson } from "./compiler.ts";
+import type { Panel } from "./panel/model.ts";
 
 const num = (v: number) => ({ shadow: { type: "math_number", fields: { NUM: v } } as BlockJson });
 const blk = (block: BlockJson) => ({ block });
@@ -42,9 +43,54 @@ export interface Example {
   title: string;
   description: string;
   blocks: WorkspaceJson;
+  panel?: Panel;
 }
 
+const button = (WIDGET: number, EDGE: "ON" | "OFF", ...body: BlockJson[]): BlockJson =>
+  chain({ type: "rm_on_button", fields: { WIDGET: String(WIDGET), EDGE } }, ...body);
+const speed = (): BlockJson => ({ type: "rm_widget_value", fields: { WIDGET: "5" } });
+const motorV = (m: number, dir: 1 | -1, power: BlockJson): BlockJson => ({
+  type: "rm_motor_run",
+  fields: { MOTOR: String(m), DIR: String(dir) },
+  inputs: { POWER: blk(power) },
+});
+const stopAll = (): BlockJson => ({ type: "rm_motor_stop", fields: { MOTOR: "ALL" } });
+
+const rcPanel: Panel = {
+  cols: 12,
+  rows: 7,
+  widgets: [
+    { id: 0, type: "button", label: "▲", key: "ArrowUp", x: 2, y: 0, w: 2, h: 2 },
+    { id: 1, type: "button", label: "◀", key: "ArrowLeft", x: 0, y: 2, w: 2, h: 2 },
+    { id: 2, type: "button", label: "▶", key: "ArrowRight", x: 4, y: 2, w: 2, h: 2 },
+    { id: 3, type: "button", label: "▼", key: "ArrowDown", x: 2, y: 4, w: 2, h: 2 },
+    { id: 4, type: "button", label: "Klakson", key: " ", x: 8, y: 4, w: 3, h: 2 },
+    { id: 5, type: "slider", label: "Prędkość", x: 7, y: 0, w: 5, h: 1, min: 0, max: 100, step: 5, value: 60 },
+    { id: 6, type: "lamp", label: "Przeszkoda", x: 7, y: 2, w: 4, h: 1, bind: "ir0.sees" },
+  ],
+};
+
 export const EXAMPLES: Example[] = [
+  {
+    title: "Samochód RC",
+    description: "Sterowanie z panelu: strzałki (także na klawiaturze), suwak prędkości, klakson. M1 – lewe koło, M2 – prawe.",
+    panel: rcPanel,
+    blocks: {
+      blocks: {
+        blocks: [
+          at(button(0, "ON", motorV(0, 1, speed()), motorV(1, 1, speed())), 20, 20),
+          at(button(3, "ON", motorV(0, -1, speed()), motorV(1, -1, speed())), 20, 180),
+          at(button(1, "ON", motor(0, -1, 40), motor(1, 1, 40)), 20, 340),
+          at(button(2, "ON", motor(0, 1, 40), motor(1, -1, 40)), 20, 500),
+          at(button(0, "OFF", stopAll()), 460, 20),
+          at(button(3, "OFF", stopAll()), 460, 120),
+          at(button(1, "OFF", stopAll()), 460, 220),
+          at(button(2, "OFF", stopAll()), 460, 320),
+          at(button(4, "ON", { type: "rm_sound_play", inputs: { SOUND: num(1) } }), 460, 440),
+        ],
+      },
+    },
+  },
   {
     title: "Useless machine",
     description: "M1, M2 – ramiona, M3 – pokrywa, IR 1/2 – przełączniki, dotyk – ramiona w domu.",
