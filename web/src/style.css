@@ -632,9 +632,12 @@ header button, header select { white-space: nowrap; }
 .simhead { display: flex; align-items: center; gap: 6px; }
 .simhead h2 { flex: 1; margin: 0; }
 .simhead button { padding: 6px 10px; }
-.pageview > * { max-width: 760px; }
 .irset .row, .pageview > label.row { justify-content: flex-start; gap: 12px; }
 .irset .row input, .pageview label.row input { margin-left: auto; }
 details.flasher { margin: 0 0 12px; padding: 10px 12px; border: 1px solid #e1e5ee; border-radius: 10px; background: #f7f9fd; }
 details.flasher summary { cursor: pointer; font-weight: 600; }
 details.flasher ol { padding-left: 20px; line-height: 1.5; }
+#irSettings { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+#irSettings .irset { margin: 0; }
+#codeview:not([hidden]) { display: flex; flex-direction: column; }
+#codeview pre { flex: 1; min-height: 0; margin-bottom: 0; }
