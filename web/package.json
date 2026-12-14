@@ -9,7 +9,7 @@
     "build": "npm run media && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test test/*.test.ts",
-    "esp-panel": "vite build -c vite.panel.config.ts && node tools/esp-panel.mjs"
+    "esp-pages": "PAGE=panel vite build -c vite.esp.config.ts && PAGE=diag vite build -c vite.esp.config.ts && node tools/esp-pages.mjs"
   },
   "dependencies": {
     "blockly": "^13.5.1",

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a2030" />
+    <title>Czujniki i test – RoboMaker</title>
+  </head>
+  <body>
+    <header>
+      <b>🔧 Czujniki i test</b>
+      <nav><a href="/">🤖 Robot</a> <a href="/panel">🎛 Panel</a></nav>
+    </header>
+    <main>
+      <section class="card">
+        <h2>Połączenie z robotem</h2>
+        <div class="row"><span id="robotState" class="badge">…</span><span id="robotInfo" class="muted"></span></div>
+        <div class="row">
+          <button data-post="/api/diag/reconnect">🔄 Połącz ponownie</button>
+          <button data-post="/api/diag/scan">📡 Szukaj urządzeń</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Czujniki</h2>
+        <div class="sensors">
+          <div class="sensor" id="ir0"><span class="name">IR 1</span><span class="val">–</span><div class="bar"><i></i><b class="th"></b></div><span class="sees"></span></div>
+          <div class="sensor" id="ir1"><span class="name">IR 2</span><span class="val">–</span><div class="bar"><i></i><b class="th"></b></div><span class="sees"></span></div>
+          <div class="sensor" id="touch"><span class="name">Dotyk</span><span class="val">–</span></div>
+        </div>
+        <p class="muted" id="sensorAge"></p>
+        <p class="hint">Kalibracja: podłóż pod czujnik to, czego robot ma <b>nie widzieć</b> (np. podłogę), zapisz liczbę,
+          potem to, co ma <b>widzieć</b> (np. czarną linię) – i wpisz obie liczby w RoboMaker Studio → ⚙ Kalibracja.
+          Pionowa kreska na pasku = obecny próg z wgranego projektu.</p>
+      </section>
+
+      <section class="card">
+        <h2>Program</h2>
+        <div class="row"><span id="vmState" class="badge">…</span><span id="program" class="muted"></span></div>
+        <div class="row">
+          <button data-vm="stop">■ Zatrzymaj</button>
+          <button data-vm="start">▶ Uruchom od nowa</button>
+        </div>
+      </section>
+
+      <section class="card" id="tests">
+        <h2>Test silników i dźwięku</h2>
+        <p class="muted" id="testHint"></p>
+        <label class="row">Moc <input type="range" id="power" min="10" max="100" step="10" value="50" /><b id="powerVal">50%</b></label>
+        <label class="row">Czas <select id="ms"><option value="500">0,5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="5000">5 s</option></select></label>
+        <div class="motors" id="motors"></div>
+        <button id="stopAll" class="stop">⛔ STOP wszystkie</button>
+        <div class="row">Dźwięk nr <input type="number" id="sound" min="0" max="127" value="1" />
+          <button id="soundPlay">🔊 Zagraj</button><button id="soundStop">🔇 Cisza</button></div>
+      </section>
+
+      <details class="card">
+        <summary>Szczegóły techniczne</summary>
+        <pre id="tech"></pre>
+        <h3>Znalezione urządzenia</h3>
+        <pre id="scan">—</pre>
+        <h3>Usługi Bluetooth robota</h3>
+        <pre id="gatt">—</pre>
+        <h3>Log</h3>
+        <pre id="log"></pre>
+      </details>
+    </main>
+    <div id="toast" hidden></div>
+    <script type="module" src="/src/diag/diag.ts"></script>
+  </body>
+</html>

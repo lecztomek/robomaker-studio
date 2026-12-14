@@ -1,5 +1,7 @@
 #include "vm_runner.h"
 
+#include "diag_log.h"
+
 #include "panelcore.h"
 
 using robovm::Native;
@@ -42,13 +44,13 @@ void VmRunner::reload(uint32_t nowMs) {
   size_t len = 0;
   buf_ = store_->read(len);
   if (!buf_) {
-    Serial.println("[vm] no program");
+    dlog("[vm] no program");
     return;
   }
   program_ = new robovm::Program();
   const char* err = nullptr;
   if (!ProgramStore::decode(buf_, len, *program_, &err)) {
-    Serial.printf("[vm] stored program rejected: %s\n", err ? err : "?");
+    dlogf("[vm] stored program rejected: %s\n", err ? err : "?");
     delete program_;
     program_ = nullptr;
     free(buf_);
@@ -57,7 +59,7 @@ void VmRunner::reload(uint32_t nowMs) {
   }
   vm_ = new robovm::VM(*program_, *this, esp_random());
   vm_->start(nowMs);
-  Serial.printf("[vm] started (%u bytes)\n", (unsigned)len);
+  dlogf("[vm] started (%u bytes)\n", (unsigned)len);
 }
 
 void VmRunner::flushMotors(uint32_t nowMs) {
@@ -68,7 +70,7 @@ void VmRunner::flushMotors(uint32_t nowMs) {
 void VmRunner::loop(uint32_t nowMs) {
   nowMs_ = nowMs;
   if (store_->consumeChanged()) {
-    Serial.println("[vm] program changed, reloading");
+    dlog("[vm] program changed, reloading");
     reload(nowMs);
   }
   if (vm_) vm_->tick(nowMs);
@@ -136,13 +138,13 @@ float VmRunner::call(Native id, const float* a, uint8_t argc) {
       return (w >= 0 && w < (int)kPanelSlots) ? panel_[w] : 0.0f;
     }
     case Native::LogValue:
-      Serial.printf("[vm] %g\n", a[0]);
+      dlogf("[vm] %g\n", a[0]);
       return 0;
     case Native::LogText: {
       int i = (int)a[0];
       if (program_ && i >= 0 && i < program_->nStrings) {
         const robovm::StringRef& s = program_->strings[i];
-        Serial.printf("[vm] %.*s\n", (int)s.len, (const char*)s.data);
+        dlogf("[vm] %.*s\n", (int)s.len, (const char*)s.data);
       }
       return 0;
     }
@@ -169,4 +171,13 @@ void VmRunner::panelInput(uint8_t id, float value) {
   panel_[id] = value;
   panelSet_[id] = true;
   if (vm_) vm_->emit(robovm::Event::Panel, id, value);
+}
+
+void VmRunner::stopProgram() {
+  if (vm_) vm_->stop();  // -> onStop() -> motors stop
+}
+
+void VmRunner::stopMotors() {
+  motors_.stopAll();
+  flushMotors(millis());
 }

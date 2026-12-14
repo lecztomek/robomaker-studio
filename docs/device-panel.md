@@ -9,7 +9,7 @@ when the phone is connected to the robot's own WiFi `RoboMaker-XXXX`
 
 | Path | Response |
 |---|---|
-| `GET /panel` | The panel page: one self-contained HTML file (JS+CSS inlined), gzip, `Content-Encoding: gzip`. Generated from `web/panel.html` into `firmware/src/panel_page.h` (`npm run esp-panel` in `web/`). |
+| `GET /panel` | The panel page: one self-contained HTML file (JS+CSS inlined), gzip, `Content-Encoding: gzip`. Generated from `web/panel.html` into `firmware/src/panel_page.h` (`npm run esp-pages` in `web/`). |
 | `GET /api/panel` | `{"title": "...", "revision": 5, "panel": {cols, rows, widgets:[...]}, "ws": 81}` – the deployed panel (`panel` = `null` when nothing is deployed). Widget format: `web/src/panel/model.ts`. |
 
 ## WebSocket (port 81, `links2004/WebSockets`)
