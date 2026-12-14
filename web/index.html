@@ -117,6 +117,21 @@
 
     <dialog id="robotsDialog" class="projects">
       <h2>🤖 Moje roboty</h2>
+      <details class="flasher">
+        <summary>🔌 Nowe ESP? Wgraj oprogramowanie prosto z przeglądarki</summary>
+        <ol>
+          <li>Podłącz ESP32-S3 Zero kablem USB-C do komputera (kabel z transmisją danych).</li>
+          <li>Kliknij przycisk poniżej i wybierz port płytki (np. „USB JTAG/serial debug unit” albo „COMx”).</li>
+          <li>Jeśli płytka nie łączy się: przytrzymaj <b>BOOT</b>, wciśnij i puść <b>RESET</b>, puść BOOT – i spróbuj ponownie.</li>
+          <li>Po wgraniu wciśnij RESET, połącz się z WiFi <i>RoboMaker-…</i> i ustaw sieć – robot pokaże kod parowania.</li>
+        </ol>
+        <esp-web-install-button manifest="./firmware/manifest.json">
+          <button slot="activate" class="run">🔌 Wgraj oprogramowanie do ESP</button>
+          <span slot="unsupported">Ta przeglądarka nie potrafi wgrywać – użyj <b>Chrome</b> albo <b>Edge</b> na komputerze.</span>
+          <span slot="not-allowed">Wgrywanie działa tylko przez https.</span>
+        </esp-web-install-button>
+        <p class="muted" id="fwVersion"></p>
+      </details>
       <div id="robotList" class="plist"></div>
       <form method="dialog"><button>Zamknij</button></form>
     </dialog>
