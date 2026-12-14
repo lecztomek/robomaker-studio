@@ -32,15 +32,22 @@ project. Not now.
 ## Data model (Firestore)
 
 ```
-users/{uid}                 name
-projects/{projectId}        owner, title, description,
-                            blocks (Blockly JSON), panel (JSON), settings (sensors),
-                            program (compiled .rbc, base64), vmVersion,
-                            revision, updatedAt, copiedFrom?, publishedAs?
-gallery/{galleryId}         same content as a project (snapshot) + author name,
-                            sourceProject, publishedAt          – read-only
-devices/{deviceId}          owner, name, activeProject, lastSeen, vmVersion
+users/{uid}                 name, activeProject          (owner only)
+projects/{projectId}        owner, title, data, program, vmVersion, updatedAt,
+                            copiedFrom?, publishedAs?    (owner only)
+gallery/{galleryId}         owner, authorName, title, description, data,
+                            sourceProject, vmVersion, publishedAt
+                            (everyone reads, author replaces/removes)
+devices/{deviceId}          owner, name, activeProject, lastSeen, vmVersion   (planned, ESP)
 ```
+
+`data` is the editor content as JSON text (`{blocks, panel, settings}`):
+Firestore cannot store Blockly's nested arrays directly, and one string keeps
+the snapshot atomic. `program` is the compiled `.rbc` in base64 (empty when
+the blocks have errors) – this is what the ESP downloads. Until device pairing
+exists, the active project is a single `users/{uid}.activeProject`.
+Security rules: `firestore.rules` in the repo root (paste into the Firebase
+console → Firestore → Rules, or `firebase deploy --only firestore:rules`).
 
 The compiled program is stored next to the blocks, so the ESP never needs the
 compiler. When the VM version on a device differs from `vmVersion`, the web

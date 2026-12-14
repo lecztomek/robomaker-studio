@@ -13,12 +13,15 @@ import { DEFAULT_SETTINGS, irThreshold } from "./settings.ts";
 import type { ProjectSettings } from "./settings.ts";
 import { RoboVM } from "../../shared/robovm/src/vm.ts";
 import { SimHost } from "../../shared/robovm/src/sim.ts";
+import { CloudUi } from "./cloud/ui.ts";
+import type { ProjectData } from "./cloud/cloud.ts";
 import { encodeProgram } from "../../shared/robovm/src/format.ts";
 import { disassemble, hexDump } from "../../shared/robovm/src/disassembler.ts";
 
 // ---------------------------------------------------------------- state ---
 
 interface Project {
+  id?: string; // cloud project id (when signed in)
   title: string;
   blocks: WorkspaceJson;
   panel: Panel;
@@ -33,6 +36,7 @@ function loadProject(): Project {
     const p = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "");
     if (p?.blocks)
       return {
+        id: p.id,
         title: p.title ?? "Mój projekt",
         blocks: p.blocks,
         panel: p.panel ?? structuredClone(EMPTY_PANEL),
@@ -44,6 +48,7 @@ function loadProject(): Project {
 }
 
 let project = loadProject();
+let cloudUi: CloudUi | null = null; // created at the end
 let compiled: CompileResult | null = null;
 let runningAsm = ""; // program currently in the simulator
 
@@ -71,6 +76,7 @@ function loadBlocks(blocks: WorkspaceJson) {
 function save() {
   project.blocks = Blockly.serialization.workspaces.save(workspace) as WorkspaceJson;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+  cloudUi?.changed();
 }
 
 function recompile() {
@@ -106,12 +112,15 @@ EXAMPLES.forEach((e, i) => examples.append(new Option(e.title, String(i))));
 examples.addEventListener("change", () => {
   const e = EXAMPLES[Number(examples.value)];
   examples.value = "";
-  if (!e || !confirm(`Wczytać przykład „${e.title}”? Obecne bloczki zostaną zastąpione.\n\n${e.description}`)) return;
-  stop();
-  project.title = titleInput.value = e.title;
-  project.panel = structuredClone(e.panel ?? EMPTY_PANEL);
-  loadBlocks(e.blocks);
-  panelChanged();
+  if (!e) return;
+  const signedIn = cloudUi?.signedIn() ?? false;
+  const q = signedIn
+    ? `Otworzyć przykład „${e.title}” jako nowy projekt?`
+    : `Wczytać przykład „${e.title}”? Obecne bloczki zostaną zastąpione.`;
+  if (!confirm(`${q}\n\n${e.description}`)) return;
+  const data = { blocks: e.blocks, panel: structuredClone(e.panel ?? EMPTY_PANEL), settings: structuredClone(DEFAULT_SETTINGS) };
+  if (signedIn) cloudUi!.openNew(e.title, data);
+  else openProject(e.title, data, undefined);
 });
 
 // ------------------------------------------------------------ simulator ---
@@ -383,6 +392,44 @@ $("showSettings").addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------- start ---
+
+// ---------------------------------------------------------------- cloud ---
+
+function programBase64(): string {
+  recompile();
+  if (!compiled?.result) return "";
+  let s = "";
+  for (const b of encodeProgram(compiled.result.program)) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
+function openProject(title: string, data: ProjectData, id?: string) {
+  stop();
+  project = {
+    id,
+    title,
+    blocks: data.blocks as WorkspaceJson,
+    panel: (data.panel as Panel) ?? structuredClone(EMPTY_PANEL),
+    settings: { ...structuredClone(DEFAULT_SETTINGS), ...(data.settings as ProjectSettings) },
+  };
+  titleInput.value = title;
+  loadBlocks(project.blocks);
+  panelChanged();
+}
+
+cloudUi = new CloudUi({
+  current: () => ({
+    id: project.id,
+    title: project.title,
+    data: { blocks: project.blocks, panel: project.panel, settings: project.settings },
+  }),
+  open: openProject,
+  program: programBase64,
+  setId: (id) => {
+    project.id = id;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+  },
+});
 
 loadBlocks(project.blocks);
 recompile();

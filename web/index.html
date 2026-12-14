@@ -17,6 +17,9 @@
       <button id="stop" class="stop" disabled>■ Stop</button>
       <button id="showCode">Kod</button>
       <button id="showSettings">Czujniki</button>
+      <button id="projectsBtn">📁 Projekty</button>
+      <span id="cloudStatus" class="cloud-status"></span>
+      <button id="account" class="account">🔑 Zaloguj przez Google</button>
     </header>
     <main>
       <div class="workarea">
@@ -70,6 +73,20 @@
         <button id="closePanel" aria-label="Zamknij">✕</button>
       </div>
       <div id="liveGrid"></div>
+    </dialog>
+
+    <dialog id="projectsDialog" class="projects">
+      <div class="phead">
+        <nav class="ptabs">
+          <button data-ptab="mine">Moje projekty</button>
+          <button data-ptab="gallery">🌍 Galeria</button>
+        </nav>
+        <span class="spacer"></span>
+        <button id="newProject" hidden>＋ Nowy</button>
+        <button id="publishBtn" hidden title="Udostępnij otwarty projekt w galerii">🌍 Opublikuj otwarty</button>
+      </div>
+      <div id="projectList" class="plist"></div>
+      <form method="dialog"><button>Zamknij</button></form>
     </dialog>
 
     <dialog id="codeDialog">
