@@ -635,3 +635,6 @@ header button, header select { white-space: nowrap; }
 .pageview > * { max-width: 760px; }
 .irset .row, .pageview > label.row { justify-content: flex-start; gap: 12px; }
 .irset .row input, .pageview label.row input { margin-left: auto; }
+details.flasher { margin: 0 0 12px; padding: 10px 12px; border: 1px solid #e1e5ee; border-radius: 10px; background: #f7f9fd; }
+details.flasher summary { cursor: pointer; font-weight: 600; }
+details.flasher ol { padding-left: 20px; line-height: 1.5; }

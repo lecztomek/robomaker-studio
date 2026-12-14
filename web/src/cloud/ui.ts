@@ -32,6 +32,7 @@ export class CloudUi {
     $("projectsBtn").addEventListener("click", () => this.openDialog());
     $("robotsBtn").addEventListener("click", () => {
       $<HTMLDialogElement>("robotsDialog").showModal();
+      loadFlasher();
       this.renderRobotsDialog();
     });
     document.querySelectorAll<HTMLButtonElement>("#projectsDialog .ptabs button").forEach((b) =>
@@ -387,4 +388,16 @@ function programLine(d: cloud.Device, projects: Map<string, cloud.CloudProject>)
     ? `robot ma ${d.loadedProject === p.id ? `wersję ${d.loadedRevision}` : `inny projekt (${esc(projects.get(d.loadedProject)?.title ?? "?")})`}`
     : "robot nic jeszcze nie pobrał";
   return `${head} <span class="badge">⏳ ${has} – pobierze, gdy będzie online</span>`;
+}
+
+let flasherLoaded = false;
+/** Loads the browser flasher (Web Serial) on first use; firmware files come from CI (./firmware/). */
+function loadFlasher() {
+  if (flasherLoaded) return;
+  flasherLoaded = true;
+  import("esp-web-tools").catch(() => {});
+  fetch("./firmware/manifest.json")
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then((m: { version?: string }) => ($("fwVersion").textContent = `Wersja oprogramowania: ${m.version ?? "?"}`))
+    .catch(() => ($("fwVersion").textContent = "Plik z oprogramowaniem jest dostępny tylko na stronie (GitHub Pages)."));
 }
