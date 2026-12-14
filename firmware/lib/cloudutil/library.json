@@ -1,0 +1,8 @@
+{
+  "name": "cloudutil",
+  "version": "0.1.0",
+  "description": "Pure helpers for the device cloud protocol: pairing codes, base64, Firestore REST JSON",
+  "frameworks": "*",
+  "platforms": "*",
+  "dependencies": { "bblanchon/ArduinoJson": "^7" }
+}

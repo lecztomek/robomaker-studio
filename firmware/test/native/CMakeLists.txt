@@ -26,3 +26,33 @@ target_compile_options(test_robovm PRIVATE -Wall -Wextra -Werror)
 target_compile_definitions(test_robovm PRIVATE
   ROBOVM_VECTORS_DIR="${CMAKE_CURRENT_LIST_DIR}/../../../shared/robovm/vectors")
 add_test(NAME robovm COMMAND test_robovm)
+
+# cloudutil: pairing code + base64 (pure) and Firestore JSON (needs ArduinoJson v7,
+# header-only, which also runs on the host). Point ARDUINOJSON_DIR at a checkout
+# (the directory containing src/ArduinoJson.h) or let CMake find .pio/libdeps.
+add_executable(test_cloudutil
+  test_cloudutil.cpp
+  ${LIB_DIR}/cloudutil/src/pair_code.cpp
+  ${LIB_DIR}/cloudutil/src/b64decode.cpp)
+target_include_directories(test_cloudutil PRIVATE ${LIB_DIR}/cloudutil/src)
+target_compile_options(test_cloudutil PRIVATE -Wall -Wextra -Werror)
+add_test(NAME cloudutil COMMAND test_cloudutil)
+
+find_path(ARDUINOJSON_INCLUDE ArduinoJson.h
+  HINTS $ENV{ARDUINOJSON_DIR}/src ${ARDUINOJSON_DIR}/src
+        ${CMAKE_CURRENT_LIST_DIR}/../../.pio/libdeps/esp32s3zero/ArduinoJson/src)
+if(ARDUINOJSON_INCLUDE)
+  add_executable(test_firestore_json
+    test_firestore_json.cpp
+    ${LIB_DIR}/cloudutil/src/firestore_json.cpp
+    ${LIB_DIR}/cloudutil/src/b64decode.cpp
+    ${LIB_DIR}/robovm/src/robovm.cpp)
+  target_include_directories(test_firestore_json PRIVATE
+    ${LIB_DIR}/cloudutil/src ${LIB_DIR}/robovm/src ${ARDUINOJSON_INCLUDE})
+  target_compile_options(test_firestore_json PRIVATE -Wall -Wextra)
+  target_compile_definitions(test_firestore_json PRIVATE
+    ROBOVM_VECTORS_DIR="${CMAKE_CURRENT_LIST_DIR}/../../../shared/robovm/vectors")
+  add_test(NAME firestore_json COMMAND test_firestore_json)
+else()
+  message(STATUS "ArduinoJson not found (set ARDUINOJSON_DIR): skipping test_firestore_json")
+endif()

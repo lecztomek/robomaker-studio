@@ -312,11 +312,15 @@ $("closePanel").addEventListener("click", () => $<HTMLDialogElement>("liveDialog
 
 document.querySelectorAll<HTMLButtonElement>(".maintabs button").forEach((b) =>
   b.addEventListener("click", () => {
-    const panelView = b.dataset.view === "panel";
+    const view = b.dataset.view;
     document.querySelectorAll(".maintabs button").forEach((x) => x.classList.toggle("active", x === b));
-    $("blockly").hidden = panelView;
-    $("designer").hidden = !panelView;
-    if (panelView) designer.render();
+    $("blockly").hidden = view !== "program";
+    $("designer").hidden = view !== "panel";
+    $("calibration").hidden = view !== "calib";
+    $("codeview").hidden = view !== "code";
+    if (view === "panel") designer.render();
+    else if (view === "calib") showCalibration();
+    else if (view === "code") showCode();
     else Blockly.svgResize(workspace);
   }),
 );
@@ -339,10 +343,6 @@ function showCode() {
   view.textContent =
     codeTab === "asm" ? compiled.asm : codeTab === "hex" ? hexDump(bin) : disassemble(program, symbols);
 }
-$("showCode").addEventListener("click", () => {
-  showCode();
-  $<HTMLDialogElement>("codeDialog").showModal();
-});
 document.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((b) =>
   b.addEventListener("click", () => {
     codeTab = b.dataset.tab!;
@@ -388,11 +388,10 @@ function renderSettings() {
     recompile();
   };
 }
-$("showSettings").addEventListener("click", () => {
+function showCalibration() {
   $("settingsProject").textContent = `„${project.title}”`;
   renderSettings();
-  $<HTMLDialogElement>("settingsDialog").showModal();
-});
+}
 
 // ---------------------------------------------------------------- start ---
 
@@ -418,6 +417,7 @@ function openProject(title: string, data: ProjectData, id?: string) {
   titleInput.value = title;
   loadBlocks(project.blocks);
   panelChanged();
+  if (!$("calibration").hidden) showCalibration();
 }
 
 cloudUi = new CloudUi({
