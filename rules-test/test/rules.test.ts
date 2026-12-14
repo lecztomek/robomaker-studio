@@ -1,0 +1,119 @@
+// Firestore security rules tests (run against the emulator: `npm test`).
+import { readFileSync } from "node:fs";
+import { after, before, beforeEach, test } from "node:test";
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc, Timestamp, collection, query, where, getDocs } from "firebase/firestore";
+
+let env: RulesTestEnvironment;
+const anon = { firebase: { sign_in_provider: "anonymous" } };
+const google = { firebase: { sign_in_provider: "google.com" } };
+const alice = () => env.authenticatedContext("alice", google).firestore();
+const bob = () => env.authenticatedContext("bob", google).firestore();
+const robot = () => env.authenticatedContext("robot1", anon).firestore();
+const robot2 = () => env.authenticatedContext("robot2", anon).firestore();
+const nobody = () => env.unauthenticatedContext().firestore();
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-robomaker",
+    firestore: { rules: readFileSync("../firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 },
+  });
+});
+after(() => env.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "projects/p1"), { owner: "alice", title: "RC", data: "{}", program: "UkJWTQ==" });
+    await setDoc(doc(db, "projects/p2"), { owner: "bob", title: "Bob", data: "{}", program: "" });
+    await setDoc(doc(db, "users/alice"), { name: "Alice", activeProject: "p1" });
+  });
+});
+
+const project = (owner: string) => ({ owner, title: "x", data: "{}", program: "" });
+
+async function pairRobot() {
+  await assertSucceeds(setDoc(doc(robot(), "pairing/ABC123"), { device: "robot1", createdAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(doc(alice(), "pairing/ABC123")));
+  await assertSucceeds(
+    setDoc(doc(alice(), "devices/robot1"), {
+      owner: "alice", name: "R", pairCode: "ABC123", pairedAt: serverTimestamp(), activeProject: "p1", activeRev: 1,
+    }),
+  );
+}
+
+test("projects: owner only, people only", async () => {
+  await assertSucceeds(getDoc(doc(alice(), "projects/p1")));
+  await assertFails(getDoc(doc(bob(), "projects/p1")));
+  await assertFails(getDoc(doc(nobody(), "projects/p1")));
+  await assertSucceeds(setDoc(doc(alice(), "projects/n1"), project("alice")));
+  await assertFails(setDoc(doc(alice(), "projects/n2"), project("bob")));
+  await assertFails(setDoc(doc(robot(), "projects/n3"), project("robot1")), "robots cannot create projects");
+  await assertFails(updateDoc(doc(alice(), "projects/p1"), { owner: "bob" }));
+  await assertFails(deleteDoc(doc(bob(), "projects/p1")));
+});
+
+test("gallery: public read, author writes, robots cannot publish", async () => {
+  const g = { owner: "alice", authorName: "A", title: "t", description: "", data: "{}" };
+  await assertSucceeds(setDoc(doc(alice(), "gallery/g1"), g));
+  await assertSucceeds(getDoc(doc(nobody(), "gallery/g1")));
+  await assertFails(updateDoc(doc(bob(), "gallery/g1"), { title: "hacked" }));
+  await assertFails(deleteDoc(doc(bob(), "gallery/g1")));
+  await assertFails(setDoc(doc(robot(), "gallery/g2"), { ...g, owner: "robot1" }));
+});
+
+test("unpaired robot sees 'not found' for its own device doc, not permission denied", async () => {
+  const snap = await assertSucceeds(getDoc(doc(robot(), "devices/robot1")));
+  if (snap.exists()) throw new Error("should not exist");
+});
+
+test("pairing: robot creates code for itself only, with server time", async () => {
+  await assertFails(setDoc(doc(robot(), "pairing/XYZ234"), { device: "robot2", createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(robot(), "pairing/XYZ234"), { device: "robot1", createdAt: Timestamp.fromMillis(0) }));
+  await assertFails(setDoc(doc(robot(), "pairing/XYZ234"), { device: "robot1", createdAt: serverTimestamp(), owner: "alice" }));
+  await assertSucceeds(setDoc(doc(robot(), "pairing/XYZ234"), { device: "robot1", createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(robot2(), "pairing/XYZ234"), { device: "robot2", createdAt: serverTimestamp() }), "no overwrite");
+});
+
+test("claim: needs a valid code for that robot, cannot steal a paired robot", async () => {
+  await setDoc(doc(robot(), "pairing/ABC123"), { device: "robot1", createdAt: serverTimestamp() });
+  const base = { owner: "alice", name: "R", pairedAt: serverTimestamp(), activeProject: null, activeRev: 1 };
+  await assertFails(setDoc(doc(alice(), "devices/robot2"), { ...base, pairCode: "ABC123" }), "code of another robot");
+  await assertFails(setDoc(doc(robot(), "devices/robot1"), { ...base, owner: "robot1", pairCode: "ABC123" }), "robot cannot claim itself");
+  await assertSucceeds(setDoc(doc(alice(), "devices/robot1"), { ...base, pairCode: "ABC123" }));
+  await assertFails(setDoc(doc(bob(), "devices/robot1"), { ...base, owner: "bob", pairCode: "ABC123" }), "steal");
+});
+
+test("claim: expired code is rejected", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "pairing/OLD234"), { device: "robot1", createdAt: Timestamp.fromMillis(Date.now() - 16 * 60_000) });
+  });
+  await assertFails(
+    setDoc(doc(alice(), "devices/robot1"), { owner: "alice", name: "R", pairCode: "OLD234", pairedAt: serverTimestamp(), activeProject: null, activeRev: 1 }),
+  );
+});
+
+test("paired robot reads its doc, owner's active project; not other projects", async () => {
+  await pairRobot();
+  await assertSucceeds(getDoc(doc(robot(), "devices/robot1")));
+  await assertSucceeds(getDoc(doc(robot(), "users/alice")));
+  await assertSucceeds(getDoc(doc(robot(), "projects/p1")));
+  await assertFails(getDoc(doc(robot(), "projects/p2")), "bob's project");
+  await assertFails(getDoc(doc(robot2(), "projects/p1")), "unpaired robot");
+  await assertFails(updateDoc(doc(robot(), "projects/p1"), { title: "x" }));
+});
+
+test("device updates: robot only heartbeat fields, owner only name/active", async () => {
+  await pairRobot();
+  await assertSucceeds(updateDoc(doc(robot(), "devices/robot1"), { lastSeen: serverTimestamp(), fw: "0.1", vmVersion: 1 }));
+  await assertFails(updateDoc(doc(robot(), "devices/robot1"), { owner: "robot1" }));
+  await assertFails(updateDoc(doc(robot(), "devices/robot1"), { activeProject: "p2" }));
+  await assertSucceeds(updateDoc(doc(alice(), "devices/robot1"), { activeProject: "p1", activeRev: 2, name: "Auto" }));
+  await assertFails(updateDoc(doc(alice(), "devices/robot1"), { owner: "bob" }));
+  await assertFails(updateDoc(doc(bob(), "devices/robot1"), { name: "mine" }));
+  await assertSucceeds(getDocs(query(collection(alice(), "devices"), where("owner", "==", "alice"))));
+  await assertFails(getDocs(query(collection(bob(), "devices"))));
+  await assertFails(deleteDoc(doc(robot(), "devices/robot1")));
+  await assertSucceeds(deleteDoc(doc(alice(), "devices/robot1")));
+  await assertSucceeds(getDoc(doc(robot(), "devices/robot1")), "after unpair the robot sees 404 again");
+});

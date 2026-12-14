@@ -118,6 +118,70 @@ export async function getActive(): Promise<string | null> {
 
 export async function setActive(id: string | null) {
   await setDoc(doc(db, "users", uid()), { activeProject: id }, { merge: true });
+  await pushActive(id);
+}
+
+// -------------------------------------------------------------- devices ---
+// See docs/device-cloud.md.
+
+export interface Device {
+  id: string;
+  name: string;
+  lastSeen: Date | null;
+  activeProject: string | null;
+}
+
+export const PAIR_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/** "abc-123" → "ABC123", or null when it cannot be a pairing code. */
+export function normalizeCode(input: string): string | null {
+  const c = input.toUpperCase().replace(/[\s-]/g, "");
+  return c.length === 6 && [...c].every((ch) => PAIR_ALPHABET.includes(ch)) ? c : null;
+}
+
+export async function listDevices(): Promise<Device[]> {
+  const snap = await getDocs(query(collection(db, "devices"), where("owner", "==", uid())));
+  return snap.docs.map((d) => ({
+    id: d.id,
+    name: d.get("name") ?? "Robot",
+    lastSeen: date(d.get("lastSeen")),
+    activeProject: d.get("activeProject") ?? null,
+  }));
+}
+
+export async function claimDevice(code: string, name: string, activeProject: string | null) {
+  const p = await getDoc(doc(db, "pairing", code)).catch(() => null);
+  if (!p?.exists()) throw new Error("Nie ma takiego kodu. Sprawdź kod na stronie robota (ważny 15 minut).");
+  const device = p.get("device") as string;
+  try {
+    await setDoc(doc(db, "devices", device), {
+      owner: uid(),
+      name,
+      pairCode: code,
+      pairedAt: serverTimestamp(),
+      activeProject,
+      activeRev: Date.now(),
+    });
+  } catch {
+    throw new Error("Nie udało się połączyć – kod wygasł albo robot jest już połączony z innym kontem.");
+  }
+  await deleteDoc(doc(db, "pairing", code)).catch(() => {});
+  return device;
+}
+
+export async function renameDevice(id: string, name: string) {
+  await updateDoc(doc(db, "devices", id), { name });
+}
+
+export async function unpairDevice(id: string) {
+  await deleteDoc(doc(db, "devices", id));
+}
+
+/** Tells all my devices to (re)download the active project. */
+export async function pushActive(activeProject: string | null) {
+  const rev = Date.now();
+  const list = await listDevices();
+  await Promise.all(list.map((d) => updateDoc(doc(db, "devices", d.id), { activeProject, activeRev: rev })));
 }
 
 // -------------------------------------------------------------- gallery ---

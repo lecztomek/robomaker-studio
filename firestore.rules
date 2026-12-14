@@ -1,28 +1,61 @@
 rules_version = '2';
 // Deploy: Firebase console → Firestore → Rules (paste), or `firebase deploy --only firestore:rules`.
+// Robots (ESP) sign in anonymously; their uid is the device id (docs/device-cloud.md).
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    // A real person (Google account), not a robot.
+    function isPerson() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
     function isOwner() { return signedIn() && resource.data.owner == request.auth.uid; }
     function keepsOwner() { return request.resource.data.owner == request.auth.uid; }
     function smallData() { return request.resource.data.data is string && request.resource.data.data.size() < 600000; }
+    function devicePath(id) { return /databases/$(database)/documents/devices/$(id); }
+    // The caller is a robot paired with `owner`.
+    function isRobotOf(owner) {
+      return signedIn() && exists(devicePath(request.auth.uid)) && get(devicePath(request.auth.uid)).data.owner == owner;
+    }
+    function changes(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
     match /users/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read: if (signedIn() && request.auth.uid == uid) || isRobotOf(uid);
+      allow write: if isPerson() && request.auth.uid == uid;
     }
 
-    // Private projects: only the owner can see and edit them.
+    // Private projects: only the owner (and the owner's robots, read-only).
     match /projects/{id} {
-      allow read, delete: if isOwner();
-      allow create: if signedIn() && keepsOwner() && smallData();
+      allow read: if isOwner() || isRobotOf(resource.data.owner);
+      allow delete: if isOwner();
+      allow create: if isPerson() && keepsOwner() && smallData();
       allow update: if isOwner() && keepsOwner() && smallData();
     }
 
     // Published read-only snapshots: everyone can read, only the author can replace/remove.
     match /gallery/{id} {
       allow read: if true;
-      allow create: if signedIn() && keepsOwner() && smallData();
+      allow create: if isPerson() && keepsOwner() && smallData();
       allow update: if isOwner() && keepsOwner() && smallData();
+      allow delete: if isOwner();
+    }
+
+    // Pairing codes, created by a robot, read once by the person typing the code.
+    match /pairing/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['device', 'createdAt'])
+        && request.resource.data.device == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow delete: if signedIn();
+    }
+
+    match /devices/{dev} {
+      allow get: if signedIn() && (request.auth.uid == dev || resource.data.owner == request.auth.uid);
+      allow list: if isOwner();
+      // Claim: only with a fresh pairing code issued by this very robot.
+      allow create: if isPerson() && keepsOwner()
+        && get(/databases/$(database)/documents/pairing/$(request.resource.data.pairCode)).data.device == dev
+        && request.time < get(/databases/$(database)/documents/pairing/$(request.resource.data.pairCode)).data.createdAt + duration.value(15, 'm');
+      allow update: if (isOwner() && keepsOwner() && changes(['name', 'activeProject', 'activeRev']))
+        || (signedIn() && request.auth.uid == dev && changes(['lastSeen', 'fw', 'vmVersion']));
       allow delete: if isOwner();
     }
   }
