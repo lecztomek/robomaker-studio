@@ -15,10 +15,17 @@ Protocol: `docs/device-cloud.md` (pairing, project download), `docs/robomaker-bl
 
 ## Flash
 
+**Easiest (no tools):** RoboMaker Studio → 🤖 Roboty → "Wgraj oprogramowanie do ESP"
+(Chrome/Edge, Web Serial). CI builds the firmware on every change to `main` and publishes it with
+the web app (`tools/make_web_flasher.sh`).
+
+**From source:**
+
 1. Install PlatformIO (VS Code extension).
 2. Open the `firmware/` folder, connect the board over USB-C (hold BOOT while plugging in if it is not detected).
 3. `PlatformIO: Upload` (`pio run -t upload`). The LittleFS partition is formatted by the firmware on first
-   start - no `uploadfs` needed. `pio device monitor` shows the log (pairing code, VM output).
+   start - no `uploadfs` needed. Partitions (`partitions.csv`) have two app slots, ready for
+   over-the-air updates later. `pio device monitor` shows the log (pairing code, VM output).
 
 ## First start
 

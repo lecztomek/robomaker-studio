@@ -8,7 +8,10 @@ build="$here/.pio/build/esp32s3zero"
 version="$(sed -n 's/.*FW_VERSION "\(.*\)".*/\1/p' "$here/src/config.h")"
 mkdir -p "$out"
 cp "$build/bootloader.bin" "$build/partitions.bin" "$build/firmware.bin" "$out/"
-# Offsets: ESP32-S3 bootloader 0x0, partition table 0x8000, app 0x10000 (partitions.csv).
+# boot_app0.bin resets otadata so the board boots app0 after a (re)install.
+boot_app0="$(find "${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/packages" -path '*framework-arduinoespressif32*' -name boot_app0.bin | head -1)"
+cp "$boot_app0" "$out/boot_app0.bin"
+# Offsets: ESP32-S3 bootloader 0x0, partition table 0x8000, otadata 0xe000, app0 0x10000 (partitions.csv).
 cat > "$out/manifest.json" <<JSON
 {
   "name": "RoboMaker Studio ESP",
@@ -20,6 +23,7 @@ cat > "$out/manifest.json" <<JSON
       "parts": [
         { "path": "bootloader.bin", "offset": 0 },
         { "path": "partitions.bin", "offset": 32768 },
+        { "path": "boot_app0.bin", "offset": 57344 },
         { "path": "firmware.bin", "offset": 65536 }
       ]
     }
