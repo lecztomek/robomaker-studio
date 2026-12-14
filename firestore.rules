@@ -9,21 +9,16 @@ service cloud.firestore {
     function isOwner() { return signedIn() && resource.data.owner == request.auth.uid; }
     function keepsOwner() { return request.resource.data.owner == request.auth.uid; }
     function smallData() { return request.resource.data.data is string && request.resource.data.data.size() < 600000; }
-    function devicePath(id) { return /databases/$(database)/documents/devices/$(id); }
-    // The caller is a robot paired with `owner`.
-    function isRobotOf(owner) {
-      return signedIn() && exists(devicePath(request.auth.uid)) && get(devicePath(request.auth.uid)).data.owner == owner;
-    }
     function changes(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
     match /users/{uid} {
-      allow read: if (signedIn() && request.auth.uid == uid) || isRobotOf(uid);
+      allow read: if signedIn() && request.auth.uid == uid;
       allow write: if isPerson() && request.auth.uid == uid;
     }
 
-    // Private projects: only the owner (and the owner's robots, read-only).
+    // Private projects: only the owner. Robots get a snapshot in their own device doc.
     match /projects/{id} {
-      allow read: if isOwner() || isRobotOf(resource.data.owner);
+      allow read: if isOwner();
       allow delete: if isOwner();
       allow create: if isPerson() && keepsOwner() && smallData();
       allow update: if isOwner() && keepsOwner() && smallData();
@@ -54,7 +49,7 @@ service cloud.firestore {
       allow create: if isPerson() && keepsOwner()
         && get(/databases/$(database)/documents/pairing/$(request.resource.data.pairCode)).data.device == dev
         && request.time < get(/databases/$(database)/documents/pairing/$(request.resource.data.pairCode)).data.createdAt + duration.value(15, 'm');
-      allow update: if (isOwner() && keepsOwner() && changes(['name', 'activeProject', 'activeRev']))
+      allow update: if (isOwner() && keepsOwner() && changes(['name', 'deployRev', 'deployedAt', 'deployedProject', 'deployedTitle', 'deployedRevision', 'program', 'panel', 'settings']))
         || (signedIn() && request.auth.uid == dev && changes(['lastSeen', 'fw', 'vmVersion', 'loadedProject', 'loadedRevision']));
       allow delete: if isOwner();
     }

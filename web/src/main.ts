@@ -1,4 +1,5 @@
 import "./style.css";
+import "./panel/panel.css";
 import * as Blockly from "blockly";
 import * as pl from "blockly/msg/pl";
 import { BLOCK_DEFS, TOOLBOX, setPanelProvider } from "./blocks.ts";

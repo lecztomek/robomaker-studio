@@ -37,7 +37,7 @@ async function pairRobot() {
   await assertSucceeds(getDoc(doc(alice(), "pairing/ABC123")));
   await assertSucceeds(
     setDoc(doc(alice(), "devices/robot1"), {
-      owner: "alice", name: "R", pairCode: "ABC123", pairedAt: serverTimestamp(), activeProject: "p1", activeRev: 1,
+      owner: "alice", name: "R", pairCode: "ABC123", pairedAt: serverTimestamp(),
     }),
   );
 }
@@ -77,7 +77,7 @@ test("pairing: robot creates code for itself only, with server time", async () =
 
 test("claim: needs a valid code for that robot, cannot steal a paired robot", async () => {
   await setDoc(doc(robot(), "pairing/ABC123"), { device: "robot1", createdAt: serverTimestamp() });
-  const base = { owner: "alice", name: "R", pairedAt: serverTimestamp(), activeProject: null, activeRev: 1 };
+  const base = { owner: "alice", name: "R", pairedAt: serverTimestamp() };
   await assertFails(setDoc(doc(alice(), "devices/robot2"), { ...base, pairCode: "ABC123" }), "code of another robot");
   await assertFails(setDoc(doc(robot(), "devices/robot1"), { ...base, owner: "robot1", pairCode: "ABC123" }), "robot cannot claim itself");
   await assertSucceeds(setDoc(doc(alice(), "devices/robot1"), { ...base, pairCode: "ABC123" }));
@@ -89,26 +89,33 @@ test("claim: expired code is rejected", async () => {
     await setDoc(doc(ctx.firestore(), "pairing/OLD234"), { device: "robot1", createdAt: Timestamp.fromMillis(Date.now() - 16 * 60_000) });
   });
   await assertFails(
-    setDoc(doc(alice(), "devices/robot1"), { owner: "alice", name: "R", pairCode: "OLD234", pairedAt: serverTimestamp(), activeProject: null, activeRev: 1 }),
+    setDoc(doc(alice(), "devices/robot1"), { owner: "alice", name: "R", pairCode: "OLD234", pairedAt: serverTimestamp() }),
   );
 });
 
-test("paired robot reads its doc, owner's active project; not other projects", async () => {
+test("paired robot reads only its own doc (deployment snapshot), never projects", async () => {
   await pairRobot();
   await assertSucceeds(getDoc(doc(robot(), "devices/robot1")));
-  await assertSucceeds(getDoc(doc(robot(), "users/alice")));
-  await assertSucceeds(getDoc(doc(robot(), "projects/p1")));
-  await assertFails(getDoc(doc(robot(), "projects/p2")), "bob's project");
-  await assertFails(getDoc(doc(robot2(), "projects/p1")), "unpaired robot");
+  await assertFails(getDoc(doc(robot(), "users/alice")));
+  await assertFails(getDoc(doc(robot(), "projects/p1")));
+  await assertFails(getDoc(doc(robot2(), "devices/robot1")), "another robot");
   await assertFails(updateDoc(doc(robot(), "projects/p1"), { title: "x" }));
+});
+
+test("deploy: owner writes the snapshot, robot cannot change it", async () => {
+  await pairRobot();
+  const dep = { deployRev: 1, deployedAt: serverTimestamp(), deployedProject: "p1", deployedTitle: "RC", deployedRevision: 3, program: "UkJWTQ==", panel: "null", settings: "null" };
+  await assertSucceeds(updateDoc(doc(alice(), "devices/robot1"), dep));
+  await assertFails(updateDoc(doc(bob(), "devices/robot1"), dep));
+  await assertFails(updateDoc(doc(robot(), "devices/robot1"), { program: "" }));
 });
 
 test("device updates: robot only heartbeat fields, owner only name/active", async () => {
   await pairRobot();
   await assertSucceeds(updateDoc(doc(robot(), "devices/robot1"), { lastSeen: serverTimestamp(), fw: "0.1", vmVersion: 1, loadedProject: "p1", loadedRevision: 3 }));
   await assertFails(updateDoc(doc(robot(), "devices/robot1"), { owner: "robot1" }));
-  await assertFails(updateDoc(doc(robot(), "devices/robot1"), { activeProject: "p2" }));
-  await assertSucceeds(updateDoc(doc(alice(), "devices/robot1"), { activeProject: "p1", activeRev: 2, name: "Auto" }));
+  await assertFails(updateDoc(doc(robot(), "devices/robot1"), { deployRev: 5 }));
+  await assertSucceeds(updateDoc(doc(alice(), "devices/robot1"), { name: "Auto" }));
   await assertFails(updateDoc(doc(alice(), "devices/robot1"), { owner: "bob" }));
   await assertFails(updateDoc(doc(bob(), "devices/robot1"), { name: "mine" }));
   await assertSucceeds(getDocs(query(collection(alice(), "devices"), where("owner", "==", "alice"))));

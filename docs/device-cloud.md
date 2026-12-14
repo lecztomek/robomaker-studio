@@ -1,4 +1,4 @@
-# Device ↔ cloud protocol (pairing, active project)
+# Device ↔ cloud protocol (pairing, deploying a project)
 
 The ESP cannot sign in with Google, so it uses **Firebase Anonymous Auth**:
 its anonymous `uid` is the device id. The user claims the device on the web
@@ -11,17 +11,22 @@ Firebase console prerequisite: Authentication → Sign-in method → **Anonymous
 ```
 pairing/{code}       device (= device uid), createdAt (server time)       written by ESP
 devices/{deviceUid}  owner, name, pairCode, pairedAt,                     created by web (claim)
-                     activeProject, activeRev,                            written by web
+                     deployRev, deployedAt, deployedProject,              written by web on
+                     deployedTitle, deployedRevision,                     "📤 Wgraj na robota"
+                     program, panel, settings                             (the deployment)
                      lastSeen, fw, vmVersion,                             written by ESP
                      loadedProject, loadedRevision
-users/{uid}          activeProject                                        (web, as before)
-projects/{id}        program (base64 .rbc), vmVersion, title, revision    ESP reads with a field mask
 ```
 
-`activeRev` is a number that changes whenever the program the device must run
-changes (the web sets it to `Date.now()` when the active project is chosen or
-saved). The ESP polls only `devices/{uid}` (1 read) and downloads the project
-only when `activeProject`/`activeRev` differ from its cached copy.
+**Deploying is explicit.** Saving a project never changes what a robot runs.
+"📤 Wgraj na robota" copies a *snapshot* of the open project into the robot's
+own document: `program` (base64 .rbc), `panel` (JSON text of the panel,
+docs/device-panel.md), `settings` (JSON text of the calibration),
+`deployedProject`/`deployedTitle`/`deployedRevision`, and sets `deployRev`
+to `Date.now()`. The robot therefore never reads `projects/`.
+
+The ESP polls `devices/{uid}` with a field mask (`owner`, `name`, `deployRev`)
+and fetches the deployment fields only when `deployRev` differs from its cache.
 Default poll period: 20 s (≈ 4 300 reads/day per online device; free tier is 50 000).
 
 Pairing code: 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, shown as
@@ -52,13 +57,15 @@ All REST calls use `key=<apiKey>` from the public web config.
      ```
      (on 409/400 "already exists" pick another code). Show the code on the local
      page and the serial console; poll every 5 s.
-   - **200 → paired.** Read `owner`, `name`, `activeProject`, `activeRev`.
-4. **Download.** When `activeProject`/`activeRev` differ from the cache:
-   `GET …/documents/projects/{activeProject}?mask.fieldPaths=program&mask.fieldPaths=title&mask.fieldPaths=vmVersion&mask.fieldPaths=revision`,
-   base64-decode `program`, verify with RoboVM, store in LittleFS, restart the VM.
-   Empty `program` = blocks have errors → keep the previous program, report it.
+   Poll with `?mask.fieldPaths=owner&mask.fieldPaths=name&mask.fieldPaths=deployRev`.
+   - **200 → paired.** Read `owner`, `name`, `deployRev` (integer, may be absent = nothing deployed).
+4. **Download.** When `deployRev` differs from the cached one:
+   `GET …/documents/devices/{uid}?mask.fieldPaths=deployRev&mask.fieldPaths=deployedProject&mask.fieldPaths=deployedTitle&mask.fieldPaths=deployedRevision&mask.fieldPaths=program&mask.fieldPaths=panel&mask.fieldPaths=settings`,
+   base64-decode `program`, verify with RoboVM, store program + panel + settings +
+   meta in LittleFS, restart the VM, reload the panel. The web never deploys a
+   program with errors.
 5. **Heartbeat** every 5 min and after each download: commit with `update` of `devices/{uid}` fields
-   `fw`, `vmVersion`, `loadedProject`, `loadedRevision`
+   `fw`, `vmVersion`, `loadedProject` (= deployedProject), `loadedRevision` (= deployedRevision)
    (`updateMask.fieldPaths` = those four),
    `currentDocument.exists=true` and transform `lastSeen` = `REQUEST_TIME`.
 6. **Unpairing.** The owner deletes `devices/{uid}` → next poll gets 404 → back to
@@ -68,15 +75,15 @@ Offline: without WiFi or cloud, the ESP runs the cached program from LittleFS.
 
 ## Web flow
 
-"📁 Projekty → 🤖 Moje roboty": enter the code → read `pairing/{code}` →
-create `devices/{deviceUid}` with `{owner, name, pairCode, pairedAt, activeProject, activeRev}`
-→ delete `pairing/{code}`. Setting a project active (or saving the active
-project) updates `activeProject`/`activeRev` on all of the user's devices.
+"🤖 Roboty": enter the code → read `pairing/{code}` →
+create `devices/{deviceUid}` with `{owner, name, pairCode, pairedAt}`
+→ delete `pairing/{code}`. "📤 Wgraj na robota" (project bar) saves the
+project, compiles it and writes the deployment to the chosen robot(s).
 
 ## Versions
 
 Every save of a project increments `projects/{id}.revision` (shown as
 "wersja N" in the editor, project list and gallery). The robot reports
-`loadedProject`/`loadedRevision`, so "🤖 Roboty" shows whether it runs the
-latest version. The web app shows its own build (`vX.Y.Z · commit · date`)
+`loadedProject`/`loadedRevision`, so "🤖 Roboty" shows whether it already
+runs what was deployed, and whether the project has newer versions since. The web app shows its own build (`vX.Y.Z · commit · date`)
 next to the logo; the ESP page shows the firmware version.

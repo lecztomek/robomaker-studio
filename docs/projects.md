@@ -12,8 +12,10 @@ Status: agreed direction. Kept deliberately simple.
   gallery (the author's own project keeps being editable).
 - **Copy to my projects** = the only way to use a gallery project. The copy is
   fully mine and remembers where it came from (`copiedFrom`).
-- **Active project** – each device (ESP32) has one active project chosen by
-  its owner. The ESP downloads it, stores it in flash and runs it offline.
+- **Wgraj na robota** – explicit: the owner sends a snapshot of the open
+  project version (program, panel, calibration) to chosen robot(s). Saving a
+  project never changes what a robot runs. The ESP stores the snapshot in
+  flash and runs it offline (docs/device-cloud.md).
 
 ## Versioning (minimal)
 
@@ -32,20 +34,19 @@ project. Not now.
 ## Data model (Firestore)
 
 ```
-users/{uid}                 name, activeProject          (owner only)
+users/{uid}                 name                         (owner only)
 projects/{projectId}        owner, title, data, program, vmVersion, updatedAt,
                             copiedFrom?, publishedAs?    (owner only)
 gallery/{galleryId}         owner, authorName, title, description, data,
                             sourceProject, vmVersion, publishedAt
                             (everyone reads, author replaces/removes)
-devices/{deviceId}          owner, name, activeProject, lastSeen, vmVersion   (planned, ESP)
+devices/{deviceId}          owner, name, deployment snapshot, status   (docs/device-cloud.md)
 ```
 
 `data` is the editor content as JSON text (`{blocks, panel, settings}`):
 Firestore cannot store Blockly's nested arrays directly, and one string keeps
 the snapshot atomic. `program` is the compiled `.rbc` in base64 (empty when
-the blocks have errors) – this is what the ESP downloads. Until device pairing
-exists, the active project is a single `users/{uid}.activeProject`.
+the blocks have errors); "Wgraj na robota" copies it into the robot's document.
 Security rules: `firestore.rules` in the repo root (paste into the Firebase
 console → Firestore → Rules, or `firebase deploy --only firestore:rules`).
 
