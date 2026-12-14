@@ -1,0 +1,7 @@
+{
+  "name": "robovm",
+  "version": "0.1.0",
+  "description": "RoboVM bytecode interpreter (C++ port of the TypeScript reference VM, hardware independent)",
+  "frameworks": "*",
+  "platforms": "*"
+}

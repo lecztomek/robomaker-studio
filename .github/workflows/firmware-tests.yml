@@ -2,9 +2,9 @@ name: firmware-tests
 
 on:
   push:
-    paths: ["firmware/**", ".github/workflows/firmware-tests.yml"]
+    paths: ["firmware/**", "shared/robovm/vectors/**", ".github/workflows/firmware-tests.yml"]
   pull_request:
-    paths: ["firmware/**", ".github/workflows/firmware-tests.yml"]
+    paths: ["firmware/**", "shared/robovm/vectors/**", ".github/workflows/firmware-tests.yml"]
 
 jobs:
   native:

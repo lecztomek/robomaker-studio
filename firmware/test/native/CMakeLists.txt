@@ -17,3 +17,12 @@ target_compile_options(test_clementoni PRIVATE -Wall -Wextra -Werror)
 
 enable_testing()
 add_test(NAME clementoni COMMAND test_clementoni)
+
+add_executable(test_robovm
+  test_robovm.cpp
+  ${LIB_DIR}/robovm/src/robovm.cpp)
+target_include_directories(test_robovm PRIVATE ${LIB_DIR}/robovm/src)
+target_compile_options(test_robovm PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(test_robovm PRIVATE
+  ROBOVM_VECTORS_DIR="${CMAKE_CURRENT_LIST_DIR}/../../../shared/robovm/vectors")
+add_test(NAME robovm COMMAND test_robovm)
