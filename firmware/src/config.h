@@ -1,7 +1,12 @@
 #pragma once
 #include <Arduino.h>
 
-#define FW_VERSION "0.1.0"
+// CI passes the commit (-DFW_BUILD="abc1234"), so the robot page and the Roboty list show exactly
+// which build runs; local builds say "dev".
+#ifndef FW_BUILD
+#define FW_BUILD "dev"
+#endif
+#define FW_VERSION "0.1.0+" FW_BUILD
 #define VM_VERSION 1  // robovm::kVersion
 
 // Public Firebase web config (not a secret).
