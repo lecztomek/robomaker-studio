@@ -23,6 +23,7 @@ export interface CloudProject {
   title: string;
   updatedAt: Date | null;
   revision: number;
+  changed: boolean; // edited since this revision was made
   publishedAs?: string;
   copiedFrom?: string;
 }
@@ -72,16 +73,17 @@ export async function listProjects(): Promise<CloudProject[]> {
       title: d.get("title") ?? "",
       updatedAt: date(d.get("updatedAt")),
       revision: d.get("revision") ?? 1,
+      changed: d.get("changed") ?? false,
       publishedAs: d.get("publishedAs"),
       copiedFrom: d.get("copiedFrom"),
     }))
     .sort((a, b) => (b.updatedAt?.getTime() ?? 0) - (a.updatedAt?.getTime() ?? 0));
 }
 
-export async function loadProject(id: string): Promise<{ title: string; data: ProjectData; revision: number } | null> {
+export async function loadProject(id: string): Promise<{ title: string; data: ProjectData; revision: number; changed: boolean } | null> {
   const d = await getDoc(doc(db, "projects", id));
   if (!d.exists()) return null;
-  return { title: d.get("title"), data: JSON.parse(d.get("data")), revision: d.get("revision") ?? 1 };
+  return { title: d.get("title"), data: JSON.parse(d.get("data")), revision: d.get("revision") ?? 1, changed: d.get("changed") ?? false };
 }
 
 export async function createProject(title: string, data: ProjectData, program = "", copiedFrom?: string) {
@@ -105,9 +107,14 @@ export async function saveProject(id: string, title: string, data: ProjectData, 
     data: JSON.stringify(data),
     program,
     vmVersion: VM_VERSION,
-    revision: increment(1), // every save is a new version
+    changed: true, // autosave keeps the version; a new one is made on "Wgraj" / publish
     updatedAt: serverTimestamp(),
   });
+}
+
+/** Makes the saved state a new version (before deploying or publishing edited work). */
+export async function newRevision(id: string) {
+  await updateDoc(doc(db, "projects", id), { revision: increment(1), changed: false });
 }
 
 export async function deleteProject(id: string) {
