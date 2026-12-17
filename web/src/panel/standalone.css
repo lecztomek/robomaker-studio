@@ -8,8 +8,13 @@ header b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowr
 .st.ok { color: #7ee2a8; }
 .st.warn { color: #ffd479; }
 .st.bad { color: #ff8a8a; }
-main { padding-bottom: env(safe-area-inset-bottom); flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px; min-height: 0; }
-main .panel-grid { max-height: 100%; }
+main { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0;
+  padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+#rotate { margin: 0 14px; font-size: 13px; color: #ffd479; text-align: center; }
+/* phone held sideways: keep the header thin, the panel gets the height */
+@media (max-height: 500px) {
+  header { padding: 4px max(14px, env(safe-area-inset-right)) 2px max(14px, env(safe-area-inset-left)); font-size: 14px; }
+}
 #msg { margin: 24px; text-align: center; color: #aab4cc; }
 /* iOS: no grey tap flash, no double-tap zoom on widgets */
 * { -webkit-tap-highlight-color: transparent; }

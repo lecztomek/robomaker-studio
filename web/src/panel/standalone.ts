@@ -100,14 +100,28 @@ function connect(port: number) {
   };
 }
 
-/** Largest grid that fits the screen (phones: portrait and landscape). */
+/**
+ * Fill the screen: cells may stretch away from square (within limits), so a landscape
+ * panel uses the whole width of a phone held sideways. In portrait a wide panel stays
+ * fitted and a hint suggests turning the phone.
+ */
 function fit() {
   const grid = $("grid").firstElementChild as HTMLElement | null;
   if (!grid) return;
   const box = $("grid").getBoundingClientRect();
+  const w = box.width - 16, h = box.height - 16;
+  const rows = 1, cols = ratio; // only the ratio matters: cell shape = (w / cols) / (h / rows)
+  let gw = w, gh = h;
+  const shape = gw / cols / (gh / rows);
+  if (shape > MAX_STRETCH) gw = gh * ratio * MAX_STRETCH;
+  else if (shape < 1 / MAX_STRETCH) gh = gw / ratio * MAX_STRETCH;
   grid.style.maxWidth = "none";
-  grid.style.width = `${Math.min(box.width - 16, (box.height - 16) * ratio)}px`;
+  grid.style.aspectRatio = "auto";
+  grid.style.width = `${gw}px`;
+  grid.style.height = `${gh}px`;
+  $("rotate").hidden = !(ratio > 1.2 && box.height > box.width);
 }
+const MAX_STRETCH = 1.6;
 window.addEventListener("resize", fit);
 window.addEventListener("orientationchange", () => setTimeout(fit, 300)); // iOS reports the new size late
 
