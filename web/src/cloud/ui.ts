@@ -344,8 +344,8 @@ export class CloudUi {
         : `<h2>🤖 ${esc(d.name)}</h2>`;
     pane.innerHTML = `
       ${choose}
-      <div class="rstate"><span class="badge ${online ? "online" : ""}">${online ? "● online" : "offline"}</span>
-        <small>${d.lastSeen ? "widziany " + when(d.lastSeen) : "jeszcze się nie zgłosił"}</small></div>
+      <div class="rstate ${online ? "on" : ""}"><b>${online ? "● Online" : "○ Offline"}</b>
+        <small>${online ? "połączony z chmurą" : d.lastSeen ? "ostatnio " + when(d.lastSeen) : "jeszcze się nie zgłosił"}</small></div>
       <h3>Na robocie</h3>
       <p class="onrobot">${onRobot}</p>
       <p class="pstate ${cls}">${id ? `Ten projekt: ${state}` : "Zapisz projekt (zaloguj się), żeby go wgrać."}</p>
@@ -425,7 +425,7 @@ export class CloudUi {
       row.innerHTML = `
         <div class="pinfo">
           <b>🤖 ${esc(d.name)}</b>
-          <span class="badge ${online ? "active" : ""}">${online ? "● online" : "offline"}</span>
+          <span class="badge big ${online ? "online" : ""}">${online ? "● online" : "○ offline"}</span>
           <small>${d.lastSeen ? "widziany " + when(d.lastSeen) : "jeszcze się nie zgłosił"}</small>
           <p>${programLine(d, projects)}</p>
           ${firmwareLine(d, latestFw)}
