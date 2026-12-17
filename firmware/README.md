@@ -54,6 +54,9 @@ button, program stop/start and robot reconnect. Contract: `docs/device-diag.md`.
 (generated from `web/diag.html`); logic in `src/diag_server.cpp` + `lib/diagcore/`. Log lines go through
 `dlog()/dlogf()` (`src/diag_log.h`: Serial + ring buffer).
 
+A newly loaded program (download or power-on) starts when the robot controller first connects over BLE;
+if the link drops later the motors stop and the program keeps running (no restart on reconnect).
+
 Hold **BOOT for 3 s** to forget the WiFi and return to setup mode. The cached program keeps running offline.
 
 ## LED

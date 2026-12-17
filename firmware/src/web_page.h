@@ -64,7 +64,7 @@ async function refresh(){
  h+=row('Chmura',cs[c.state]||c.state)+(c.state=='paired'?row('Robot',esc(c.name||'-')):'');
  if(c.error)h+=row('Błąd','<span class="err">'+esc(c.error)+'</span>');
  if(c.notice)h+=row('Uwaga',esc(c.notice));
- const vs={running:['działa','ok'],stopped:['zatrzymany','warn'],idle:['czeka','warn'],error:['błąd: '+s.vm.error,'bad'],none:['nie działa','warn']}[s.vm.state]||[s.vm.state,'warn'];
+ const vs={running:['działa','ok'],stopped:['zatrzymany','warn'],waiting:['czeka na robota','warn'],idle:['czeka','warn'],error:['błąd: '+s.vm.error,'bad'],none:['nie działa','warn']}[s.vm.state]||[s.vm.state,'warn'];
  const rb=s.robot.state=='connected'?['robot połączony','ok']:['robot niepołączony','warn'];
  $('pg').className='';
  $('pg').innerHTML=p.loaded?'<div class="t">'+esc(p.title||p.id)+'</div><div class="v">wersja '+p.revision+(p.downloadedAt?' · wgrano '+new Date(p.downloadedAt*1000).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+'</div>'
