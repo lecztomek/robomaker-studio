@@ -25,10 +25,66 @@ export interface Widget {
 export interface Panel {
   cols: number;
   rows: number;
+  screen?: ScreenId; // which device the grid is shaped for (cols × rows follow from it)
   widgets: Widget[];
 }
 
-export const EMPTY_PANEL: Panel = { cols: 12, rows: 7, widgets: [] };
+/** Screen shapes the designer offers; the grid gets the screen's proportions (minus browser bars). */
+export const SCREENS = {
+  "phone-landscape": { name: "📱 Telefon poziomo", cols: 14, rows: 6 },
+  "phone-portrait": { name: "📱 Telefon pionowo", cols: 6, rows: 11 },
+  "tablet-landscape": { name: "Tablet poziomo", cols: 12, rows: 8 },
+  "tablet-portrait": { name: "Tablet pionowo", cols: 8, rows: 11 },
+} as const;
+export type ScreenId = keyof typeof SCREENS;
+
+export const EMPTY_PANEL: Panel = { cols: 14, rows: 6, screen: "phone-landscape", widgets: [] };
+
+/** The panel's screen, or null for an older panel with its own grid size (e.g. 12 × 7). */
+export function screenOf(panel: Panel): ScreenId | null {
+  if (panel.screen && panel.screen in SCREENS) return panel.screen;
+  const hit = (Object.keys(SCREENS) as ScreenId[]).find((k) => SCREENS[k].cols === panel.cols && SCREENS[k].rows === panel.rows);
+  return hit ?? null;
+}
+
+/**
+ * Widgets that would not fit if the panel switched to the given grid size.
+ * Pure: the panel is not changed.
+ */
+export function relayout(panel: Panel, cols: number, rows: number): { widgets: Widget[]; dropped: Widget[] } {
+  const out: Panel = { cols, rows, widgets: [] };
+  const dropped: Widget[] = [];
+  const order = [...panel.widgets].sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const src of order) {
+    const w = { ...src, w: Math.min(src.w, cols), h: Math.min(src.h, rows) };
+    w.x = Math.max(0, Math.min(w.x, cols - w.w));
+    w.y = Math.max(0, Math.min(w.y, rows - w.h));
+    if (!fits(out, w)) {
+      const spot = freeSpot(out, w.w, w.h) ?? freeSpot(out, Math.min(w.w, 2), 1) ?? freeSpot(out, 1, 1);
+      if (!spot) {
+        dropped.push(src);
+        continue;
+      }
+      Object.assign(w, spot);
+    }
+    out.widgets.push(w);
+  }
+  return { widgets: out.widgets, dropped };
+}
+
+/** Switches the panel to a screen shape, moving widgets so they fit. */
+export function setScreen(panel: Panel, id: ScreenId): Widget[] {
+  const { cols, rows } = SCREENS[id];
+  const { widgets, dropped } = relayout(panel, cols, rows);
+  Object.assign(panel, { cols, rows, screen: id, widgets });
+  return dropped;
+}
+
+function freeSpot(panel: Panel, w: number, h: number): { x: number; y: number; w: number; h: number } | null {
+  for (let y = 0; y + h <= panel.rows; y++)
+    for (let x = 0; x + w <= panel.cols; x++) if (fits(panel, { x, y, w, h })) return { x, y, w, h };
+  return null;
+}
 
 export const WIDGETS: Record<WidgetType, { name: string; input: boolean; w: number; h: number; label: string }> = {
   button: { name: "Przycisk", input: true, w: 2, h: 2, label: "Przycisk" },

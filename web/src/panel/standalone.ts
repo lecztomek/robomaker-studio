@@ -101,8 +101,8 @@ function connect(port: number) {
 }
 
 /**
- * Fill the screen: cells may stretch away from square (within limits), so a landscape
- * panel uses the whole width of a phone held sideways. In portrait a wide panel stays
+ * Fill the screen: cells may stretch slightly away from square, to absorb the differences
+ * between phone models (the grid itself is shaped for the screen chosen in the designer). In portrait a wide panel stays
  * fitted and a hint suggests turning the phone.
  */
 function fit() {
@@ -119,9 +119,11 @@ function fit() {
   grid.style.aspectRatio = "auto";
   grid.style.width = `${gw}px`;
   grid.style.height = `${gh}px`;
-  $("rotate").hidden = !(ratio > 1.2 && box.height > box.width);
+  const wrong = (ratio > 1.2 && box.height > box.width) || (ratio < 0.83 && box.width > box.height);
+  $("rotate").textContent = ratio > 1 ? "↻ Obróć telefon poziomo – panel będzie większy" : "↻ Obróć telefon pionowo – panel będzie większy";
+  $("rotate").hidden = !wrong;
 }
-const MAX_STRETCH = 1.6;
+const MAX_STRETCH = 1.15; // grids are shaped for the screen (designer "Ekran"); only small differences between models are stretched
 window.addEventListener("resize", fit);
 window.addEventListener("orientationchange", () => setTimeout(fit, 300)); // iOS reports the new size late
 

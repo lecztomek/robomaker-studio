@@ -36,6 +36,9 @@ export class PanelView {
     this.grid.style.gridTemplateColumns = `repeat(${panel.cols}, 1fr)`;
     this.grid.style.gridTemplateRows = `repeat(${panel.rows}, 1fr)`;
     this.grid.style.aspectRatio = `${panel.cols} / ${panel.rows}`;
+    // Tall (portrait) panels must not grow past the window height.
+    this.grid.style.maxWidth = `min(900px, calc((100vh - 230px) * ${panel.cols / panel.rows}))`;
+    if (opts.mode === "edit") this.grid.style.backgroundSize = `calc(100% / ${panel.cols}) calc(100% / ${panel.rows})`;
     container.append(this.grid);
     for (const w of panel.widgets) this.add(w);
     if (opts.mode === "live") this.bindKeys();

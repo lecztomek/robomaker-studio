@@ -57,16 +57,17 @@ const motorV = (m: number, dir: 1 | -1, power: BlockJson): BlockJson => ({
 const stopAll = (): BlockJson => ({ type: "rm_motor_stop", fields: { MOTOR: "ALL" } });
 
 const rcPanel: Panel = {
-  cols: 12,
-  rows: 7,
+  cols: 14,
+  rows: 6,
+  screen: "phone-landscape",
   widgets: [
     { id: 0, type: "button", label: "▲", key: "ArrowUp", x: 2, y: 0, w: 2, h: 2 },
     { id: 1, type: "button", label: "◀", key: "ArrowLeft", x: 0, y: 2, w: 2, h: 2 },
     { id: 2, type: "button", label: "▶", key: "ArrowRight", x: 4, y: 2, w: 2, h: 2 },
     { id: 3, type: "button", label: "▼", key: "ArrowDown", x: 2, y: 4, w: 2, h: 2 },
-    { id: 4, type: "button", label: "Klakson", key: " ", x: 8, y: 4, w: 3, h: 2 },
-    { id: 5, type: "slider", label: "Prędkość", x: 7, y: 0, w: 5, h: 1, min: 0, max: 100, step: 5, value: 60 },
-    { id: 6, type: "lamp", label: "Przeszkoda", x: 7, y: 2, w: 4, h: 1, bind: "ir0.sees" },
+    { id: 4, type: "button", label: "Klakson", key: " ", x: 10, y: 4, w: 3, h: 2 },
+    { id: 5, type: "slider", label: "Prędkość", x: 8, y: 0, w: 6, h: 1, min: 0, max: 100, step: 5, value: 60 },
+    { id: 6, type: "lamp", label: "Przeszkoda", x: 9, y: 2, w: 4, h: 1, bind: "ir0.sees" },
   ],
 };
 
