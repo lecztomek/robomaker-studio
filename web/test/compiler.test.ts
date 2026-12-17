@@ -230,3 +230,30 @@ test("a block pointing at a removed widget is a clear error", () => {
   const c = compile({ blocks: { blocks: [{ type: "rm_on_button", fields: { WIDGET: "9", EDGE: "ON" } }] } }, DEFAULT_SETTINGS);
   assert.match(c.errors[0], /element panelu/);
 });
+
+test("steering car: holding the pedal speeds up, release stops, M2 steers", () => {
+  const { vm, host, step } = run(example("Auto z kierownicą"), examplePanel("Auto z kierownicą"));
+  panelInput(vm, host, 0, 1); // Gaz held
+  step(50);
+  assert.equal(host.power(0), 20);
+  step(1000);
+  const mid = host.power(0);
+  assert.ok(mid > 50 && mid < 100, String(mid));
+  step(2000);
+  assert.equal(host.power(0), 100);
+  assert.equal(host.panel.get(4), 100);
+  panelInput(vm, host, 0, 0); // released
+  step(200);
+  assert.equal(host.power(0), 0);
+  assert.equal(host.panel.get(4), 0);
+  panelInput(vm, host, 1, 1); // Wstecz
+  step(50);
+  assert.equal(host.power(0), -20);
+  panelInput(vm, host, 1, 0);
+  panelInput(vm, host, 2, 1); // ◀ with the "Skręt" slider at 60
+  step(10);
+  assert.equal(host.power(1), -60);
+  panelInput(vm, host, 2, 0);
+  step(10);
+  assert.equal(host.power(1), 0);
+});
