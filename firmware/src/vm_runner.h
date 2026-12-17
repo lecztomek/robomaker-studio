@@ -31,7 +31,7 @@ class VmRunner : public robovm::Host {
 
   // Diagnostics page: stop the program (state "stopped") / restart it from the beginning.
   void stopProgram();
-  void startProgram(uint32_t nowMs) { reload(nowMs); }
+  void startProgram(uint32_t nowMs) { reload(nowMs, false); }
   void stopMotors();  // stops the program's motors and writes the packet at once
 
   // Live panel (docs/device-panel.md). Input from a phone: stores the value and fires the
@@ -41,7 +41,7 @@ class VmRunner : public robovm::Host {
   const float* panelValues() const { return panel_; }
 
  private:
-  void reload(uint32_t nowMs);
+  void reload(uint32_t nowMs, bool waitForRobot = true);
   void unload();
   void flushMotors(uint32_t nowMs);
 
@@ -56,4 +56,7 @@ class VmRunner : public robovm::Host {
   float panel_[kPanelSlots] = {};
   std::bitset<kPanelSlots> panelSet_;  // widgets with a value (initial, input or program)
   bool wasConnected_ = false;
+  // A (re)loaded program waits for the robot's first connection, so "when start" moves
+  // the robot instead of running into the void. A later reconnect does not restart it.
+  bool waitRobot_ = false;
 };

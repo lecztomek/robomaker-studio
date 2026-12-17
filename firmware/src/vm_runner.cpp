@@ -26,8 +26,9 @@ void VmRunner::unload() {
   buf_ = nullptr;
 }
 
-void VmRunner::reload(uint32_t nowMs) {
+void VmRunner::reload(uint32_t nowMs, bool waitForRobot) {
   unload();
+  waitRobot_ = false;
   panelSet_.reset();
   for (auto& v : panel_) v = 0;
   {
@@ -58,6 +59,11 @@ void VmRunner::reload(uint32_t nowMs) {
     return;
   }
   vm_ = new robovm::VM(*program_, *this, esp_random());
+  if (waitForRobot && !link_->connected()) {
+    waitRobot_ = true;
+    dlogf("[vm] loaded (%u bytes), starts when the robot connects\n", (unsigned)len);
+    return;
+  }
   vm_->start(nowMs);
   dlogf("[vm] started (%u bytes)\n", (unsigned)len);
 }
@@ -73,7 +79,18 @@ void VmRunner::loop(uint32_t nowMs) {
     dlog("[vm] program changed, reloading");
     reload(nowMs);
   }
-  if (vm_) vm_->tick(nowMs);
+  bool connected = link_->connected();
+  if (waitRobot_ && vm_ && connected) {
+    waitRobot_ = false;
+    vm_->start(nowMs);
+    dlog("[vm] robot connected, program started");
+  }
+  if (wasConnected_ && !connected) {
+    motors_.stopAll();  // nothing moves on its own when the link comes back; the program keeps running
+    dlog("[vm] robot disconnected, motors stopped");
+  }
+  wasConnected_ = connected;
+  if (vm_ && !waitRobot_) vm_->tick(nowMs);
   flushMotors(nowMs);
 }
 
@@ -158,7 +175,10 @@ void VmRunner::onStop() {
   flushMotors(nowMs_);
 }
 
-const char* VmRunner::stateName() const { return vm_ ? robovm::stateName(vm_->state()) : "none"; }
+const char* VmRunner::stateName() const {
+  if (vm_ && waitRobot_) return "waiting";
+  return vm_ ? robovm::stateName(vm_->state()) : "none";
+}
 const char* VmRunner::errorName() const { return vm_ ? robovm::errorName(vm_->error()) : "-"; }
 
 void VmRunner::panelToJson(JsonObject out) const {
@@ -170,10 +190,12 @@ void VmRunner::panelToJson(JsonObject out) const {
 void VmRunner::panelInput(uint8_t id, float value) {
   panel_[id] = value;
   panelSet_[id] = true;
-  if (vm_) vm_->emit(robovm::Event::Panel, id, value);
+  if (vm_ && !waitRobot_) vm_->emit(robovm::Event::Panel, id, value);
 }
 
 void VmRunner::stopProgram() {
+  if (waitRobot_ && vm_) vm_->start(millis());  // never ticked: no block runs, it only becomes "stopped"
+  waitRobot_ = false;
   if (vm_) vm_->stop();  // -> onStop() -> motors stop
 }
 

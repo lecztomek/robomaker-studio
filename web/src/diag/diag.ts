@@ -29,6 +29,7 @@ const ROBOT: Record<string, [string, string]> = {
 const VM: Record<string, [string, string]> = {
   running: ["działa", "ok"],
   stopped: ["zatrzymany", "warn"],
+  waiting: ["czeka na robota", "warn"],
   idle: ["brak programu", "warn"],
   error: ["błąd programu", "bad"],
 };

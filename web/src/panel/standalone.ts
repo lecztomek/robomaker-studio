@@ -20,7 +20,7 @@ interface State {
 }
 
 const $ = (id: string) => document.getElementById(id)!;
-const VM_TEXT: Record<string, string> = { running: "działa", idle: "czeka", stopped: "zatrzymany", error: "błąd programu" };
+const VM_TEXT: Record<string, string> = { running: "działa", idle: "czeka", stopped: "zatrzymany", waiting: "czeka na robota", error: "błąd programu" };
 
 let view: PanelView | null = null;
 let ratio = 12 / 7;
