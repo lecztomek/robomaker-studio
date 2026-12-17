@@ -480,12 +480,6 @@ details.flasher ol { padding-left: 20px; line-height: 1.5; }
 #codeview:not([hidden]) { display: flex; flex-direction: column; }
 #codeview pre { flex: 1; min-height: 0; margin-bottom: 0; }
 .maintabs .spacer { flex: 1; }
-.maintabs .robotchip, .maintabs .robotpanel { margin: 0 6px 6px 0; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 13px; white-space: nowrap; max-width: 280px; overflow: hidden; flex-shrink: 1; min-width: 60px; text-overflow: ellipsis; padding: 0 10px; cursor: pointer; }
-.maintabs button[data-view], .maintabs .robotpanel { flex-shrink: 0; }
-.robotchip .dot { color: #b3bccd; }
-.robotchip .dot.on { color: #22a35a; }
-.robotchip.ok .what { color: #176f2c; }
-.robotchip.warn .what { color: #9a6300; }
 .maintabs button.deploy { flex-shrink: 0; white-space: nowrap; margin-bottom: 6px; border-radius: 8px; border: 1px solid #2f6fde; background: #eaf1ff; color: #1d4fa8; font-weight: 600; }
 #deployList label.prow { cursor: pointer; }
 #deployList .pinfo { flex-direction: column; align-items: flex-start; }
@@ -512,3 +506,23 @@ header select,
   overflow: hidden;
 }
 .maintabs .title { height: 32px; }
+
+/* --- right side: simulator | robot --- */
+.sidetabs { display: flex; gap: 4px; margin: 6px 0 4px; border-bottom: 1px solid var(--line); }
+.sidetabs button { flex: 1; height: 32px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: none; color: var(--muted); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.sidetabs button.active { background: #fff; border-color: var(--line); color: inherit; margin-bottom: -1px; }
+.tabdot { width: 8px; height: 8px; border-radius: 50%; background: #b3bccd; display: inline-block; }
+.tabdot.on { background: #22a35a; }
+.robotpane h2 { margin: 12px 0 4px; }
+.robotpane select { width: 100%; margin: 12px 0 4px; padding: 6px; font-size: 15px; font-weight: 600; }
+.robotpane .rstate { display: flex; align-items: center; gap: 8px; }
+.robotpane .onrobot { font-weight: 600; margin: 0 0 4px; }
+.robotpane .pstate { font-size: 13px; margin: 0 0 8px; }
+.robotpane .pstate.ok { color: #176f2c; }
+.robotpane .pstate.warn { color: #9a6300; }
+.robotpane .wide, .robotpane .linkbtn { display: block; width: 100%; box-sizing: border-box; margin: 0 0 6px; text-align: center; }
+.robotpane .linkbtn { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; text-decoration: none; font-size: 14px; }
+.robotpane .linkbtn:hover { background: #f3f6fc; }
+.robotpane .deploy2 { border: 1px solid #2f6fde; background: #eaf1ff; color: #1d4fa8; font-weight: 600; }
+.robotpane .small { font-size: 12px; }
+.robotpane .badge.online { background: #dcf5e3; color: #176f2c; }
