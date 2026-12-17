@@ -311,10 +311,10 @@ function panelChanged() {
 $("openPanel").addEventListener("click", () => $<HTMLDialogElement>("liveDialog").show());
 $("closePanel").addEventListener("click", () => $<HTMLDialogElement>("liveDialog").close());
 
-document.querySelectorAll<HTMLButtonElement>(".maintabs button").forEach((b) =>
+document.querySelectorAll<HTMLButtonElement>(".maintabs button[data-view]").forEach((b) =>
   b.addEventListener("click", () => {
     const view = b.dataset.view;
-    document.querySelectorAll(".maintabs button").forEach((x) => x.classList.toggle("active", x === b));
+    document.querySelectorAll(".maintabs button[data-view]").forEach((x) => x.classList.toggle("active", x === b));
     $("blockly").hidden = view !== "program";
     $("designer").hidden = view !== "panel";
     $("calibration").hidden = view !== "calib";
