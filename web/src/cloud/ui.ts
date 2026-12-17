@@ -25,6 +25,7 @@ export class CloudUi {
   private timer = 0;
   private tab: "mine" | "gallery" = "mine";
   private revision = 0; // version of the open cloud project
+  private edited = false; // edited since that version (autosave does not make versions)
   private devices: cloud.Device[] = []; // robots of the account, for the Robot tab
   private chosenDevice = ""; // robot picked in the Robot tab (several robots)
   private openRobots: () => void = () => {};
@@ -99,6 +100,7 @@ export class CloudUi {
         const p = await cloud.loadProject(cur.id).catch(() => null);
         if (p) {
           this.revision = p.revision;
+          this.edited = p.changed;
           this.lastSaved = this.snapshot();
           this.status("saved");
           return;
@@ -107,6 +109,7 @@ export class CloudUi {
       // Local project → first upload to the account.
       const id = await cloud.createProject(cur.title, cur.data, this.ed.program());
       this.revision = 1;
+      this.edited = false;
       this.ed.setId(id);
       this.lastSaved = this.snapshot();
       this.status("saved");
@@ -137,7 +140,7 @@ export class CloudUi {
     try {
       await cloud.saveProject(c.id, c.title, c.data, this.ed.program());
       this.lastSaved = snap;
-      this.revision++;
+      this.edited = true;
       this.status("saved");
     } catch (e) {
       this.status("error", (e as Error).message);
@@ -148,7 +151,7 @@ export class CloudUi {
     const el = $("cloudStatus");
     el.className = "cloud-status " + s;
     this.renderRobotPane();
-    el.textContent = { local: "💾 w przeglądarce", saving: "☁ zapisuję…", saved: `☁ zapisano · wersja ${this.revision}`, error: "⚠ błąd zapisu" }[s];
+    el.textContent = { local: "💾 w przeglądarce", saving: "☁ zapisuję…", saved: `☁ zapisano · wersja ${this.revision}${this.edited ? " + zmiany" : ""}`, error: "⚠ błąd zapisu" }[s];
     el.title = detail || { local: "Zaloguj się, żeby zapisywać w chmurze", saving: "", saved: "Zapisano na koncie", error: "" }[s];
   }
 
@@ -197,7 +200,7 @@ export class CloudUi {
           ${onRobots}
           ${p.publishedAs ? `<span class="badge">🌍 opublikowany</span>` : ""}
           ${p.id === cur ? `<span class="badge">✏ otwarty</span>` : ""}
-          <small>wersja ${p.revision} · ${when(p.updatedAt)}</small>
+          <small>wersja ${p.revision}${p.changed ? " + zmiany" : ""} · ${when(p.updatedAt)}</small>
         </div>
         <div class="pactions">
           ${p.id === cur ? "" : `<button data-a="open">Otwórz</button>`}
@@ -209,6 +212,7 @@ export class CloudUi {
         if (!d) return;
         this.ed.open(d.title, d.data, p.id);
         this.revision = d.revision;
+        this.edited = d.changed;
         this.lastSaved = this.snapshot();
         this.status("saved");
         $<HTMLDialogElement>("projectsDialog").close();
@@ -245,7 +249,7 @@ export class CloudUi {
     }
     const c = this.ed.current();
     const dlg = $<HTMLDialogElement>("deployDialog");
-    $("deployWhat").textContent = `„${c.title}” · wersja ${this.revision}`;
+    $("deployWhat").textContent = `„${c.title}” · ${this.edited ? `nowa wersja ${this.revision + 1} (z Twoimi zmianami)` : `wersja ${this.revision}`}`;
     const box = $("deployList");
     box.innerHTML = "";
     for (const d of devices) {
@@ -259,6 +263,11 @@ export class CloudUi {
       ev.preventDefault();
       const ids = [...box.querySelectorAll<HTMLInputElement>("input:checked")].map((i) => i.value);
       if (!ids.length) return;
+      try {
+        await this.makeRevision();
+      } catch (e) {
+        return alert("Nie udało się zapisać wersji: " + (e as Error).message);
+      }
       const d: cloud.Deployment = {
         projectId: c.id!,
         title: c.title,
@@ -279,6 +288,17 @@ export class CloudUi {
       }
     };
     dlg.showModal();
+  }
+
+  /** Edited since the last version → the saved state becomes version N+1. */
+  private async makeRevision() {
+    const id = this.ed.current().id;
+    await this.flush();
+    if (!id || !this.edited) return;
+    await cloud.newRevision(id);
+    this.revision++;
+    this.edited = false;
+    this.status("saved");
   }
 
   private async refreshDevices() {
@@ -322,8 +342,11 @@ export class CloudUi {
     // This project on the robot?
     let state: string;
     let cls = "";
-    if (id && d.loadedProject === id && d.loadedRevision === this.revision) {
-      state = `✓ ma tę wersję (${this.revision})`;
+    if (id && d.loadedProject === id && d.loadedRevision === this.revision && this.edited) {
+      state = `ma wersję ${this.revision} – Twoje nowsze zmiany nie są jeszcze wgrane`;
+      cls = "warn";
+    } else if (id && d.loadedProject === id && d.loadedRevision === this.revision) {
+      state = `✓ ma aktualną wersję (${this.revision})`;
       cls = "ok";
     } else if (id && d.deployedProject === id && d.deployedRevision !== d.loadedRevision || (id && d.deployedProject === id && d.loadedProject !== id)) {
       state = `⏳ pobiera wersję ${d.deployedRevision}…${online ? "" : " (gdy będzie online)"}`;
@@ -349,7 +372,7 @@ export class CloudUi {
       <h3>Na robocie</h3>
       <p class="onrobot">${onRobot}</p>
       <p class="pstate ${cls}">${id ? `Ten projekt: ${state}` : "Zapisz projekt (zaloguj się), żeby go wgrać."}</p>
-      <button class="wide deploy2" data-a="deploy">📤 Wgraj wersję ${this.revision} na robota</button>
+      <button class="wide deploy2" data-a="deploy">📤 ${this.edited ? `Wgraj zmiany (wersja ${this.revision + 1})` : `Wgraj wersję ${this.revision}`} na robota</button>
       <h3>Sterowanie</h3>
       <button class="wide" data-a="panel">🎛 Panel na telefonie (kod QR)</button>
       ${link("/panel", "🖥 Otwórz panel tutaj")}
@@ -485,6 +508,7 @@ export class CloudUi {
     if (cloud.currentUser()) {
       const id = await cloud.createProject(d.title, d.data, "", g.id);
       this.revision = 1;
+      this.edited = false;
       this.ed.open(d.title, d.data, id);
       this.lastSaved = "";
       this.changed(); // stores the compiled program
@@ -506,6 +530,7 @@ export class CloudUi {
     try {
       const id = await cloud.createProject(title, data);
       this.revision = 1;
+      this.edited = false;
       this.ed.open(title, data, id);
       this.lastSaved = "";
       this.changed();
@@ -532,6 +557,7 @@ export class CloudUi {
     );
     if (description === null) return;
     await this.flush();
+    await this.makeRevision();
     await cloud.publish(c.id, c.title, description, c.data);
     this.tab = "gallery";
     this.renderList();
@@ -566,8 +592,8 @@ function programLine(d: cloud.Device, projects: Map<string, cloud.CloudProject>)
     d.loadedProject === d.deployedProject && d.loadedRevision === d.deployedRevision
       ? ` <span class="badge active">✓ robot ma tę wersję</span>`
       : ` <span class="badge">⏳ robot pobierze ją, gdy będzie online</span>`;
-  if (p && d.deployedRevision !== null && p.revision > d.deployedRevision)
-    line += ` <span class="badge">w projekcie jest nowsza wersja ${p.revision}</span>`;
+  if (p && d.deployedRevision !== null && (p.revision > d.deployedRevision || p.changed))
+    line += ` <span class="badge">w projekcie są nowsze zmiany</span>`;
   return line;
 }
 

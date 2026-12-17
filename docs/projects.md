@@ -21,9 +21,10 @@ Status: agreed direction. Kept deliberately simple.
 
 No version history for now. Three small things cover the real needs:
 
-1. **Revision counter** – every save of a project increments `revision`.
-   The device compares it with the revision it has and downloads only when
-   it changed.
+1. **Revision counter** – autosave does *not* make versions (it only sets
+   `changed: true`). A new `revision` (+1, `changed: false`) is made when edited
+   work is sent to a robot ("📤 Wgraj") or published. The UI shows
+   "wersja N + zmiany" while there are edits since version N.
 2. **Gallery snapshots are immutable** – a copied project never changes under
    the user's hands.
 3. **Undo in the editor** (Blockly built-in) and a local autosave.
