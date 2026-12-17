@@ -25,17 +25,34 @@ export class CloudUi {
   private timer = 0;
   private tab: "mine" | "gallery" = "mine";
   private revision = 0; // version of the open cloud project
+  private devices: cloud.Device[] = []; // robots of the account, for the Robot tab
+  private chosenDevice = ""; // robot picked in the Robot tab (several robots)
+  private openRobots: () => void = () => {};
 
   constructor(ed: Editor) {
     this.ed = ed;
     $("account").addEventListener("click", () => this.accountClick());
     $("projectsBtn").addEventListener("click", () => this.openDialog());
     $("deployBtn").addEventListener("click", () => this.deployClick());
-    $("robotsBtn").addEventListener("click", () => {
+    const openRobots = () => {
       $<HTMLDialogElement>("robotsDialog").showModal();
       loadFlasher();
       this.renderRobotsDialog();
-    });
+    };
+    $("robotsBtn").addEventListener("click", openRobots);
+    this.openRobots = openRobots;
+    // Side tabs: simulator | robot.
+    document.querySelectorAll<HTMLButtonElement>(".sidetabs button").forEach((b) =>
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".sidetabs button").forEach((x) => x.classList.toggle("active", x === b));
+        $("simPane").hidden = b.dataset.side !== "sim";
+        $("robotPane").hidden = b.dataset.side !== "robot";
+        if (b.dataset.side === "robot") this.refreshDevices();
+      }),
+    );
+    // Robot tab: refreshed while the page is visible.
+    window.setInterval(() => document.visibilityState === "visible" && this.refreshDevices(), 30_000);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && this.refreshDevices());
     document.querySelectorAll<HTMLButtonElement>("#projectsDialog .ptabs button").forEach((b) =>
       b.addEventListener("click", () => {
         this.tab = b.dataset.ptab as "mine" | "gallery";
@@ -71,6 +88,7 @@ export class CloudUi {
     btn.title = signedIn ? "Wyloguj" : "Zapisuj projekty w chmurze";
     $("publishBtn").hidden = !signedIn;
     $("newProject").hidden = !signedIn;
+    this.refreshDevices();
     if (!signedIn) {
       this.ed.setId(undefined);
       this.status("local");
@@ -130,6 +148,7 @@ export class CloudUi {
   private status(s: "local" | "saving" | "saved" | "error", detail = "") {
     const el = $("cloudStatus");
     el.className = "cloud-status " + s;
+    this.renderRobotPane();
     el.textContent = { local: "💾 w przeglądarce", saving: "☁ zapisuję…", saved: `☁ zapisano · wersja ${this.revision}`, error: "⚠ błąd zapisu" }[s];
     el.title = detail || { local: "Zaloguj się, żeby zapisywać w chmurze", saving: "", saved: "Zapisano na koncie", error: "" }[s];
   }
@@ -252,12 +271,108 @@ export class CloudUi {
       try {
         await Promise.all(ids.map((id) => cloud.deploy(id, d)));
         dlg.close();
+        // Watch the robot pick it up (it polls every ~20 s).
+        for (const t of [10, 25, 40, 60, 90]) window.setTimeout(() => this.refreshDevices(), t * 1000);
+        this.refreshDevices();
         alert(`Wysłane! Robot pobierze „${c.title}” (wersja ${this.revision}) w ciągu ~20 sekund, jeśli jest online.`);
       } catch (e) {
         alert("Nie udało się wysłać: " + (e as Error).message);
       }
     };
     dlg.showModal();
+  }
+
+  private async refreshDevices() {
+    if (!cloud.currentUser()) this.devices = [];
+    else
+      try {
+        this.devices = await cloud.listDevices();
+      } catch {
+        /* keep the last known state */
+      }
+    this.renderRobotPane();
+  }
+
+  /** The robot shown in the Robot tab: the chosen one, else the one running this project, else the first. */
+  private paneDevice(): cloud.Device | undefined {
+    const id = this.ed.current().id;
+    return (
+      this.devices.find((d) => d.id === this.chosenDevice) ??
+      this.devices.find((d) => id && d.loadedProject === id) ??
+      this.devices.find((d) => id && d.deployedProject === id) ??
+      this.devices[0]
+    );
+  }
+
+  private renderRobotPane() {
+    const pane = $("robotPane");
+    const dot = $("robotTabDot");
+    const d = this.paneDevice();
+    const id = this.ed.current().id;
+    dot.className = "tabdot" + (d && isOnline(d) ? " on" : "");
+    if (!cloud.currentUser()) {
+      pane.innerHTML = `<p class="muted">Zaloguj się przez Google, żeby połączyć robota i wgrywać na niego projekty.</p>`;
+      return;
+    }
+    if (!d) {
+      pane.innerHTML = `<p class="muted">Nie masz jeszcze połączonego robota.</p><button class="wide" data-a="robots">🔗 Połącz robota</button>`;
+      pane.querySelector('[data-a="robots"]')!.addEventListener("click", () => this.openRobots());
+      return;
+    }
+    const online = isOnline(d);
+    // This project on the robot?
+    let state: string;
+    let cls = "";
+    if (id && d.loadedProject === id && d.loadedRevision === this.revision) {
+      state = `✓ ma tę wersję (${this.revision})`;
+      cls = "ok";
+    } else if (id && d.deployedProject === id && d.deployedRevision !== d.loadedRevision || (id && d.deployedProject === id && d.loadedProject !== id)) {
+      state = `⏳ pobiera wersję ${d.deployedRevision}…${online ? "" : " (gdy będzie online)"}`;
+      cls = "warn";
+    } else if (id && d.loadedProject === id) {
+      state = `ma starszą wersję ${d.loadedRevision} – w projekcie jest ${this.revision}`;
+      cls = "warn";
+    } else state = d.loadedProject ? "ma wgrany inny projekt" : "nie ma programu";
+    const onRobot = d.loadedProject
+      ? `${d.loadedProject === d.deployedProject && d.deployedTitle ? esc(d.deployedTitle) : "projekt"} · wersja ${d.loadedRevision}`
+      : "—";
+    const ip = d.localIp && d.localIp !== "0.0.0.0" ? d.localIp : "";
+    const link = (path: string, label: string) =>
+      ip ? `<a class="linkbtn" href="http://${ip}${path}" target="_blank" rel="noopener">${label}</a>` : "";
+    const choose =
+      this.devices.length > 1
+        ? `<select data-a="choose">${this.devices.map((x) => `<option value="${esc(x.id)}" ${x.id === d.id ? "selected" : ""}>🤖 ${esc(x.name)}</option>`).join("")}</select>`
+        : `<h2>🤖 ${esc(d.name)}</h2>`;
+    pane.innerHTML = `
+      ${choose}
+      <div class="rstate"><span class="badge ${online ? "online" : ""}">${online ? "● online" : "offline"}</span>
+        <small>${d.lastSeen ? "widziany " + when(d.lastSeen) : "jeszcze się nie zgłosił"}</small></div>
+      <h3>Na robocie</h3>
+      <p class="onrobot">${onRobot}</p>
+      <p class="pstate ${cls}">${id ? `Ten projekt: ${state}` : "Zapisz projekt (zaloguj się), żeby go wgrać."}</p>
+      <button class="wide deploy2" data-a="deploy">📤 Wgraj wersję ${this.revision} na robota</button>
+      <h3>Sterowanie</h3>
+      <button class="wide" data-a="panel">🎛 Panel na telefonie (kod QR)</button>
+      ${link("/panel", "🖥 Otwórz panel tutaj")}
+      ${link("/diag", "🔧 Czujniki i test")}
+      ${link("/", "🌐 Strona robota")}
+      ${ip ? `<p class="muted small">Linki działają, gdy komputer jest w tej samej sieci WiFi co robot (${esc(ip)}).</p>` : `<p class="muted small">Adres robota pojawi się, gdy robot połączy się z WiFi.</p>`}
+      <h3>Oprogramowanie ESP</h3>
+      <p class="small">${d.fw ? esc(d.fw) : "?"} <span id="fwBadge"></span></p>
+      <button class="wide" data-a="robots">⚙ Wszystkie roboty, parowanie, aktualizacja</button>`;
+    const q = <T extends Element>(s: string) => pane.querySelector<T>(s);
+    q<HTMLSelectElement>('[data-a="choose"]')?.addEventListener("change", (e) => {
+      this.chosenDevice = (e.target as HTMLSelectElement).value;
+      this.renderRobotPane();
+    });
+    q('[data-a="deploy"]')!.addEventListener("click", () => this.deployClick());
+    q('[data-a="panel"]')!.addEventListener("click", () => showPanelLink(d, online));
+    q('[data-a="robots"]')!.addEventListener("click", () => this.openRobots());
+    latestFirmware().then((latest) => {
+      const b = pane.querySelector("#fwBadge");
+      if (b && latest && d.fw && !latest.endsWith("dev"))
+        b.innerHTML = d.fw === latest ? `<span class="badge active">✓ najnowsze</span>` : `<span class="badge">dostępne ${esc(latest)}</span>`;
+    });
   }
 
   private async renderRobotsDialog() {
@@ -305,7 +420,7 @@ export class CloudUi {
     const [projectList, latestFw] = await Promise.all([cloud.listProjects(), latestFirmware()]);
     const projects = new Map(projectList.map((p) => [p.id, p]));
     for (const d of list) {
-      const online = d.lastSeen && Date.now() - d.lastSeen.getTime() < 6 * 60_000;
+      const online = isOnline(d);
       const row = document.createElement("div");
       row.className = "prow";
       row.innerHTML = `
@@ -426,6 +541,8 @@ export class CloudUi {
 }
 
 /** What the robot runs: deployed version, whether it already loaded it, and whether the project is newer. */
+const isOnline = (d: cloud.Device) => !!d.lastSeen && Date.now() - d.lastSeen.getTime() < 6 * 60_000;
+
 /** Version of the firmware the flasher on this site installs, e.g. "0.1.0+ea47fbd". */
 async function latestFirmware(): Promise<string> {
   try {
