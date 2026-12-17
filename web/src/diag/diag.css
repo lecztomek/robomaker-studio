@@ -39,3 +39,14 @@ select { font: inherit; padding: 6px; }
 pre { background: #1d2433; color: #d6e2ff; padding: 10px; border-radius: 8px; font-size: 12px; overflow: auto; max-height: 260px; white-space: pre-wrap; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 10px 16px; border-radius: 10px; }
 #toast.bad { background: #b33030; }
+
+/* Computer: two columns – connection | program, sensors | motor tests; details full width. */
+@media (min-width: 960px) {
+  main { max-width: 1280px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; padding: 16px 20px; }
+  main > .card { margin: 0; }
+  main > section:nth-of-type(1) { grid-area: 1 / 1; }
+  main > section:nth-of-type(2) { grid-area: 2 / 1; }
+  main > section:nth-of-type(3) { grid-area: 1 / 2; }
+  main > section:nth-of-type(4) { grid-area: 2 / 2; }
+  main > details { grid-column: 1 / -1; }
+}

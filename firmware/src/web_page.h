@@ -11,6 +11,7 @@ static const char kIndexHtml[] PROGMEM = R"HTML(<!doctype html>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#f2f5f9;color:#1d2733}
 main{max-width:480px;margin:0 auto;padding:12px}
+@media(min-width:900px){main{max-width:1100px;padding:16px 20px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}}
 h1{font-size:22px;margin:8px 0 12px}
 .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
 .card h2{font-size:15px;margin:0 0 8px;color:#556}
@@ -29,12 +30,14 @@ button.sec{background:#e3e8ef;color:#223}button.red{background:#d33}
 .err{color:#c22}.ok{color:#176f2c}footer{text-align:center;font-size:12px;color:#889;margin:12px 0}
 </style></head><body><main>
 <h1>🤖 RoboMaker – robot</h1>
+<div class="cols"><div>
 <div class="card prog"><h2>Wgrany program</h2><div id="pg" class="hint">…</div></div>
 <div class="card" id="pair" style="display:none">
 <h2>Parowanie z kontem</h2><div class="code" id="code">---</div>
 <div class="hint">Wpisz ten kod na stronie RoboMaker Studio → Roboty</div></div>
 <a class="big" id="panelLink" href="/panel" style="display:none">🎛 Panel sterowania</a>
 <a class="big" href="/diag" style="background:#e3e8ef;color:#223;font-size:17px;padding:12px">🔧 Czujniki i test</a>
+</div><div>
 <div class="card"><h2>Status</h2><table id="st"></table></div>
 <div class="card"><h2>WiFi</h2>
 <div id="nets"></div>
@@ -44,6 +47,7 @@ button.sec{background:#e3e8ef;color:#223}button.red{background:#d33}
 <button onclick="save()">Zapisz i połącz</button>
 <button class="red" onclick="forget()">Zapomnij WiFi</button>
 <div id="msg" class="hint"></div></div>
+</div></div>
 <footer id="fw"></footer>
 </main><script>
 const $=id=>document.getElementById(id);
