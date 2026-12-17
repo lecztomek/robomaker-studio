@@ -344,6 +344,8 @@ dialog form {
   overflow-y: auto;
 }
 
+.screen-select { width: 100%; padding: 6px; }
+
 .designer-side h3 {
   font-size: 13px;
   text-transform: uppercase;

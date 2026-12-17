@@ -1,6 +1,6 @@
 // Panel designer: palette, grid with drag & drop, properties of the selected widget.
-import type { Panel, Widget, WidgetType } from "./model.ts";
-import { BINDINGS, WIDGETS, addWidget, fits, keyName } from "./model.ts";
+import type { Panel, ScreenId, Widget, WidgetType } from "./model.ts";
+import { BINDINGS, SCREENS, WIDGETS, addWidget, fits, keyName, relayout, screenOf, setScreen } from "./model.ts";
 import { PanelView } from "./view.ts";
 
 export class Designer {
@@ -9,6 +9,7 @@ export class Designer {
   private readonly gridEl: HTMLElement;
   private readonly paletteEl: HTMLElement;
   private readonly propsEl: HTMLElement;
+  private readonly screenEl: HTMLSelectElement | null;
   private readonly getPanel: () => Panel;
   private readonly onChange: () => void;
 
@@ -18,6 +19,8 @@ export class Designer {
     this.propsEl = propsEl;
     this.getPanel = getPanel;
     this.onChange = onChange;
+    this.screenEl = document.querySelector<HTMLSelectElement>("#screenSelect");
+    this.screenEl?.addEventListener("change", () => this.changeScreen(this.screenEl!.value as ScreenId));
     for (const [type, info] of Object.entries(WIDGETS) as [WidgetType, (typeof WIDGETS)[WidgetType]][]) {
       const b = document.createElement("button");
       b.textContent = `+ ${info.name}`;
@@ -34,7 +37,31 @@ export class Designer {
     }
   }
 
+  private changeScreen(id: ScreenId): void {
+    const panel = this.getPanel();
+    const { cols, rows } = SCREENS[id];
+    const lost = relayout(panel, cols, rows).dropped;
+    if (lost.length && !confirm(`${lost.length} element(y) nie zmieszczą się na tym ekranie i zostaną usunięte: ${lost.map((w) => w.label).join(", ")}. Kontynuować?`)) {
+      this.render();
+      return;
+    }
+    setScreen(panel, id);
+    if (!panel.widgets.some((w) => w.id === this.selected)) this.selected = null;
+    this.changed();
+  }
+
+  private renderScreen(): void {
+    const sel = this.screenEl;
+    if (!sel) return;
+    const panel = this.getPanel();
+    const current = screenOf(panel);
+    sel.innerHTML = "";
+    if (!current) sel.append(new Option(`własny ${panel.cols} × ${panel.rows}`, "", false, true));
+    for (const [id, s] of Object.entries(SCREENS)) sel.append(new Option(s.name, id, false, id === current));
+  }
+
   render(): void {
+    this.renderScreen();
     this.view?.destroy();
     this.view = new PanelView(this.gridEl, this.getPanel(), {
       mode: "edit",

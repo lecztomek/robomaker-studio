@@ -1,6 +1,7 @@
 // Account button, cloud autosave and the "Projekty" dialog (My projects / Gallery).
 import * as cloud from "./cloud.ts";
 import type { ProjectData } from "./cloud.ts";
+import { EMPTY_PANEL } from "../panel/model.ts";
 
 export interface Editor {
   /** Current project as shown in the editor. */
@@ -401,7 +402,7 @@ export class CloudUi {
     await this.flush();
     const title = prompt("Nazwa nowego projektu:", "Mój projekt");
     if (!title) return;
-    const data: ProjectData = { blocks: {}, panel: { cols: 12, rows: 7, widgets: [] }, settings: {} }; // default calibration: each project keeps its own
+    const data: ProjectData = { blocks: {}, panel: structuredClone(EMPTY_PANEL), settings: {} }; // default calibration: each project keeps its own
     $<HTMLDialogElement>("projectsDialog").close();
     await this.openNew(title, data);
   }
