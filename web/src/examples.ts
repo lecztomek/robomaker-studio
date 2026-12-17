@@ -71,6 +71,68 @@ const rcPanel: Panel = {
   ],
 };
 
+// --- "Auto z kierownicą": M1 drives the rear axle, M2 steers the front axle. ---
+const v = (id: string): BlockJson => ({ type: "variables_get", fields: { VAR: { id } } });
+const setVar = (id: string, value: BlockJson): BlockJson => ({ type: "variables_set", fields: { VAR: { id } }, inputs: { VALUE: blk(value) } });
+const changeVar = (id: string, by: number): BlockJson => ({ type: "math_change", fields: { VAR: { id } }, inputs: { DELTA: num(by) } });
+const show = (value: BlockJson): BlockJson => ({ type: "rm_display", fields: { WIDGET: "4" }, inputs: { VALUE: blk(value) } });
+const lt = (a: BlockJson, b: number): BlockJson => ({ type: "logic_compare", fields: { OP: "LT" }, inputs: { A: blk(a), B: num(b) } });
+const whilePressed = (widget: number, ...body: BlockJson[]): BlockJson => ({
+  type: "controls_whileUntil",
+  fields: { MODE: "WHILE" },
+  inputs: { BOOL: blk({ type: "rm_widget_on", fields: { WIDGET: String(widget) } }), DO: blk(chain(...body)) },
+});
+// Hold the pedal: power grows from 20 % by 5 % every 0.1 s up to 100 %; release: stop.
+const pedal = (widget: number, dir: 1 | -1): BlockJson =>
+  button(
+    widget,
+    "ON",
+    setVar("vPower", { type: "math_number", fields: { NUM: 20 } }),
+    whilePressed(
+      widget,
+      motorV(0, dir, v("vPower")),
+      show(v("vPower")),
+      { type: "controls_if", inputs: { IF0: blk(lt(v("vPower"), 100)), DO0: blk(changeVar("vPower", 5)) } },
+      { type: "rm_wait", inputs: { SECONDS: num(0.1) } },
+    ),
+    { type: "rm_motor_stop", fields: { MOTOR: "0" } },
+    show({ type: "math_number", fields: { NUM: 0 } }),
+  );
+
+const steerPanel: Panel = {
+  cols: 14,
+  rows: 6,
+  screen: "phone-landscape",
+  widgets: [
+    { id: 0, type: "button", label: "Gaz", key: "ArrowUp", x: 11, y: 0, w: 3, h: 3 },
+    { id: 1, type: "button", label: "Wstecz", key: "ArrowDown", x: 11, y: 3, w: 3, h: 3 },
+    { id: 2, type: "button", label: "◀", key: "ArrowLeft", x: 0, y: 2, w: 3, h: 3 },
+    { id: 3, type: "button", label: "▶", key: "ArrowRight", x: 3, y: 2, w: 3, h: 3 },
+    { id: 4, type: "display", label: "Moc %", x: 7, y: 0, w: 3, h: 1 },
+    { id: 5, type: "slider", label: "Skręt", x: 6, y: 5, w: 5, h: 1, min: 20, max: 100, step: 10, value: 60 },
+  ],
+};
+
+const steerExample: Example = {
+  title: "Auto z kierownicą",
+  description:
+    "M1 – napęd tylnej osi, M2 – skręt przedniej osi. Im dłużej trzymasz „Gaz”, tym szybciej jedzie (od 20 % do 100 %). Jeśli jedzie w złą stronę, zamień „obrót w prawo/lewo” przy M1 albo M2.",
+  panel: steerPanel,
+  blocks: {
+    variables: [{ name: "moc", id: "vPower" }],
+    blocks: {
+      blocks: [
+        at(pedal(0, 1), 20, 20),
+        at(button(2, "ON", motorV(1, -1, { type: "rm_widget_value", fields: { WIDGET: "5" } })), 580, 20),
+        at(button(2, "OFF", { type: "rm_motor_stop", fields: { MOTOR: "1" } }), 580, 120),
+        at(button(3, "ON", motorV(1, 1, { type: "rm_widget_value", fields: { WIDGET: "5" } })), 580, 230),
+        at(button(3, "OFF", { type: "rm_motor_stop", fields: { MOTOR: "1" } }), 580, 330),
+        at(pedal(1, -1), 580, 450),
+      ],
+    },
+  },
+};
+
 export const EXAMPLES: Example[] = [
   {
     title: "Samochód RC",
@@ -92,6 +154,7 @@ export const EXAMPLES: Example[] = [
       },
     },
   },
+  steerExample,
   {
     title: "Useless machine",
     description: "M1, M2 – ramiona, M3 – pokrywa, IR 1/2 – przełączniki, dotyk – ramiona w domu.",
