@@ -20,9 +20,8 @@ void WifiPortal::begin(SettingsStore* settings) {
   WiFi.persistent(false);
   WiFi.setAutoReconnect(true);
   WiFi.setHostname("robomaker");
-  setupRoutes();
-  server_.begin();
-
+  // The WiFi stack (and lwIP) must be up before any server socket is opened, otherwise
+  // core 3.x asserts in xQueueSemaphoreTake (TCP/IP core lock not created yet).
   hasCreds_ = settings_->hasWifi();
   if (hasCreds_) {
     startSta();
@@ -30,6 +29,9 @@ void WifiPortal::begin(SettingsStore* settings) {
   } else {
     startAp();
   }
+
+  setupRoutes();
+  server_.begin();
 }
 
 bool WifiPortal::staConnected() const { return WiFi.status() == WL_CONNECTED; }
