@@ -21,12 +21,16 @@ button{padding:10px 14px;font-size:15px;border:0;border-radius:8px;background:#1
 button.sec{background:#e3e8ef;color:#223}button.red{background:#d33}
 .net{display:flex;justify-content:space-between;padding:8px;border-bottom:1px solid #eef;cursor:pointer}
 .big{display:block;text-align:center;font-size:20px;font-weight:600;padding:18px;margin-bottom:12px;border-radius:12px;background:#1b6ef3;color:#fff;text-decoration:none;box-shadow:0 1px 3px #0002}
+.prog .t{font-size:22px;font-weight:700;margin:2px 0}.prog .v{font-size:15px;color:#445}
+.pill{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:#e3e8ef;margin:6px 6px 0 0}
+.pill.ok{background:#dcf5e3}.pill.warn{background:#fff1cc}.pill.bad{background:#fde0e0}
 .err{color:#c22}.ok{color:#176f2c}footer{text-align:center;font-size:12px;color:#889;margin:12px 0}
 </style></head><body><main>
 <h1>🤖 RoboMaker – robot</h1>
+<div class="card prog"><h2>Wgrany program</h2><div id="pg" class="hint">…</div></div>
 <div class="card" id="pair" style="display:none">
 <h2>Parowanie z kontem</h2><div class="code" id="code">---</div>
-<div class="hint">Wpisz ten kod na stronie RoboMaker Studio → Projekty → Moje roboty</div></div>
+<div class="hint">Wpisz ten kod na stronie RoboMaker Studio → Roboty</div></div>
 <a class="big" id="panelLink" href="/panel" style="display:none">🎛 Panel sterowania</a>
 <a class="big" href="/diag" style="background:#e3e8ef;color:#223;font-size:17px;padding:12px">🔧 Czujniki i test</a>
 <div class="card"><h2>Status</h2><table id="st"></table></div>
@@ -54,12 +58,16 @@ async function refresh(){
  h+=row('Chmura',cs[c.state]||c.state)+(c.state=='paired'?row('Robot',esc(c.name||'-')):'');
  if(c.error)h+=row('Błąd','<span class="err">'+esc(c.error)+'</span>');
  if(c.notice)h+=row('Uwaga',esc(c.notice));
- h+=row('Projekt',p.loaded?esc(p.title||p.id)+' · wersja '+p.revision:'brak programu');
- if(p.loaded)h+=row('Program',p.size+' B'+(p.downloadedAt?', pobrano '+new Date(p.downloadedAt*1000).toLocaleString('pl-PL'):''));
- h+=row('Program (VM)',s.vm.state+(s.vm.error!='-'?' ('+s.vm.error+')':''));
+ const vs={running:['działa','ok'],stopped:['zatrzymany','warn'],idle:['czeka','warn'],error:['błąd: '+s.vm.error,'bad'],none:['nie działa','warn']}[s.vm.state]||[s.vm.state,'warn'];
+ const rb=s.robot.state=='connected'?['robot połączony','ok']:['robot niepołączony','warn'];
+ $('pg').className='';
+ $('pg').innerHTML=p.loaded?'<div class="t">'+esc(p.title||p.id)+'</div><div class="v">wersja '+p.revision+(p.downloadedAt?' · wgrano '+new Date(p.downloadedAt*1000).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+'</div>'
+  +'<span class="pill '+vs[1]+'">'+vs[0]+'</span><span class="pill '+rb[1]+'">'+rb[0]+'</span>'
+  :'<div class="hint">Brak programu – w RoboMaker Studio otwórz projekt i kliknij „📤 Wgraj na robota”.</div>';
+ if(p.loaded)h+=row('Program',p.size+' B');
  h+=row('Robot (BLE)',({idle:'szukam…',scanning:'szukam…',connecting:'łączę…',connected:'połączony'})[s.robot.state]||s.robot.state);
  const pn=Object.entries(s.panel||{});if(pn.length)h+=row('Panel',pn.map(e=>e[0]+'='+e[1]).join(', '));
- $('st').innerHTML=h;$('fw').textContent='RoboMaker firmware '+s.fw+' · '+s.mac;
+ $('st').innerHTML=h;$('fw').textContent='Oprogramowanie ESP '+s.fw+' · '+s.mac;
  }catch(e){}
 }
 async function scan(){
