@@ -79,7 +79,7 @@ Offline: without WiFi or cloud, the ESP runs the cached program from LittleFS.
 
 "🤖 Roboty": enter the code → read `pairing/{code}` →
 create `devices/{deviceUid}` with `{owner, name, pairCode, pairedAt}`
-→ delete `pairing/{code}`. "📤 Wgraj na robota" (project bar) saves the
+→ delete `pairing/{code}`. "📤 Wgraj" (Robot tab next to the simulator) saves the
 project, compiles it and writes the deployment to the chosen robot(s).
 
 ## Versions

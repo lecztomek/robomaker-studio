@@ -35,7 +35,7 @@ the web app (`tools/make_web_flasher.sh`).
    the setup page opens by itself (or go to `http://192.168.4.1`).
 2. Pick your network, enter the password, *Zapisz i połącz*.
 3. The LED turns **yellow** and the page shows a pairing code (`ABC-123`). Enter it in RoboMaker Studio →
-   Projekty → Moje roboty. In the editor press "📤 Wgraj na robota": the robot downloads that deployment (program, panel, calibration) and starts it.
+   Roboty. In the editor open the 🤖 Robot tab (next to the simulator) and press "📤 Wgraj": the robot downloads that deployment (program, panel, calibration) and starts it.
 4. Later the page is available at `http://robomaker.local` (or the robot's IP).
 
 ## Live panel

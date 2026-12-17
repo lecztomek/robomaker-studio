@@ -33,7 +33,6 @@ export class CloudUi {
     this.ed = ed;
     $("account").addEventListener("click", () => this.accountClick());
     $("projectsBtn").addEventListener("click", () => this.openDialog());
-    $("deployBtn").addEventListener("click", () => this.deployClick());
     const openRobots = () => {
       $<HTMLDialogElement>("robotsDialog").showModal();
       loadFlasher();
@@ -560,7 +559,7 @@ function firmwareLine(d: cloud.Device, latest: string): string {
 }
 
 function programLine(d: cloud.Device, projects: Map<string, cloud.CloudProject>): string {
-  if (!d.deployedProject) return "Program: — otwórz projekt i kliknij „📤 Wgraj na robota”";
+  if (!d.deployedProject) return "Program: — otwórz projekt i w zakładce „🤖 Robot” kliknij „📤 Wgraj”";
   const p = projects.get(d.deployedProject);
   let line = `Program: <b>${esc(d.deployedTitle || p?.title || "?")}</b> · wersja ${d.deployedRevision}`;
   line +=

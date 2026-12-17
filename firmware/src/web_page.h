@@ -69,7 +69,7 @@ async function refresh(){
  $('pg').className='';
  $('pg').innerHTML=p.loaded?'<div class="t">'+esc(p.title||p.id)+'</div><div class="v">wersja '+p.revision+(p.downloadedAt?' · wgrano '+new Date(p.downloadedAt*1000).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+'</div>'
   +'<span class="pill '+vs[1]+'">'+vs[0]+'</span><span class="pill '+rb[1]+'">'+rb[0]+'</span>'
-  :'<div class="hint">Brak programu – w RoboMaker Studio otwórz projekt i kliknij „📤 Wgraj na robota”.</div>';
+  :'<div class="hint">Brak programu – w RoboMaker Studio otwórz projekt i w zakładce „🤖 Robot” kliknij „📤 Wgraj”.</div>';
  if(p.loaded)h+=row('Program',p.size+' B');
  h+=row('Robot (BLE)',({idle:'szukam…',scanning:'szukam…',connecting:'łączę…',connected:'połączony'})[s.robot.state]||s.robot.state);
  const pn=Object.entries(s.panel||{});if(pn.length)h+=row('Panel',pn.map(e=>e[0]+'='+e[1]).join(', '));
