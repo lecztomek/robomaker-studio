@@ -25,17 +25,27 @@ export class CloudUi {
   private timer = 0;
   private tab: "mine" | "gallery" = "mine";
   private revision = 0; // version of the open cloud project
+  private devices: cloud.Device[] = []; // robots of the account, for the chip next to "Wgraj"
 
   constructor(ed: Editor) {
     this.ed = ed;
     $("account").addEventListener("click", () => this.accountClick());
     $("projectsBtn").addEventListener("click", () => this.openDialog());
     $("deployBtn").addEventListener("click", () => this.deployClick());
-    $("robotsBtn").addEventListener("click", () => {
+    const openRobots = () => {
       $<HTMLDialogElement>("robotsDialog").showModal();
       loadFlasher();
       this.renderRobotsDialog();
+    };
+    $("robotsBtn").addEventListener("click", openRobots);
+    $("robotChip").addEventListener("click", openRobots);
+    $("robotPanelBtn").addEventListener("click", () => {
+      const d = this.chipDevice();
+      if (d) showPanelLink(d, isOnline(d));
     });
+    // Robot state next to "Wgraj": refreshed while the page is visible.
+    window.setInterval(() => document.visibilityState === "visible" && this.refreshDevices(), 30_000);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && this.refreshDevices());
     document.querySelectorAll<HTMLButtonElement>("#projectsDialog .ptabs button").forEach((b) =>
       b.addEventListener("click", () => {
         this.tab = b.dataset.ptab as "mine" | "gallery";
@@ -71,6 +81,7 @@ export class CloudUi {
     btn.title = signedIn ? "Wyloguj" : "Zapisuj projekty w chmurze";
     $("publishBtn").hidden = !signedIn;
     $("newProject").hidden = !signedIn;
+    this.refreshDevices();
     if (!signedIn) {
       this.ed.setId(undefined);
       this.status("local");
@@ -130,6 +141,7 @@ export class CloudUi {
   private status(s: "local" | "saving" | "saved" | "error", detail = "") {
     const el = $("cloudStatus");
     el.className = "cloud-status " + s;
+    this.renderRobotChip();
     el.textContent = { local: "💾 w przeglądarce", saving: "☁ zapisuję…", saved: `☁ zapisano · wersja ${this.revision}`, error: "⚠ błąd zapisu" }[s];
     el.title = detail || { local: "Zaloguj się, żeby zapisywać w chmurze", saving: "", saved: "Zapisano na koncie", error: "" }[s];
   }
@@ -252,12 +264,56 @@ export class CloudUi {
       try {
         await Promise.all(ids.map((id) => cloud.deploy(id, d)));
         dlg.close();
+        // Watch the robot pick it up (it polls every ~20 s).
+        for (const t of [10, 25, 40, 60, 90]) window.setTimeout(() => this.refreshDevices(), t * 1000);
+        this.refreshDevices();
         alert(`Wysłane! Robot pobierze „${c.title}” (wersja ${this.revision}) w ciągu ~20 sekund, jeśli jest online.`);
       } catch (e) {
         alert("Nie udało się wysłać: " + (e as Error).message);
       }
     };
     dlg.showModal();
+  }
+
+  private async refreshDevices() {
+    if (!cloud.currentUser()) this.devices = [];
+    else
+      try {
+        this.devices = await cloud.listDevices();
+      } catch {
+        /* keep the last known state */
+      }
+    this.renderRobotChip();
+  }
+
+  /** The robot shown next to "Wgraj": the one running this project, else the first. */
+  private chipDevice(): cloud.Device | undefined {
+    const id = this.ed.current().id;
+    return this.devices.find((d) => id && d.loadedProject === id) ?? this.devices.find((d) => id && d.deployedProject === id) ?? this.devices[0];
+  }
+
+  private renderRobotChip() {
+    const chip = $("robotChip");
+    const d = this.chipDevice();
+    chip.hidden = $("robotPanelBtn").hidden = !d;
+    if (!d) return;
+    const online = isOnline(d);
+    const id = this.ed.current().id;
+    let what: string;
+    let cls = "";
+    if (id && d.loadedProject === id) {
+      const same = d.loadedRevision === this.revision;
+      what = same ? `✓ wersja ${d.loadedRevision}` : `ma wersję ${d.loadedRevision} (nowa: ${this.revision})`;
+      cls = same ? "ok" : "warn";
+      if (!same && d.deployedProject === id && d.deployedRevision === this.revision) what = `⏳ pobiera v${this.revision}…`;
+    } else if (id && d.deployedProject === id) {
+      what = `⏳ pobiera v${d.deployedRevision}…`;
+      cls = "warn";
+    } else what = d.loadedProject ? `inny projekt` : "bez programu";
+    const more = this.devices.length > 1 ? ` <small>+${this.devices.length - 1}</small>` : "";
+    chip.className = `robotchip ${cls}`;
+    chip.innerHTML = `🤖 ${esc(d.name)} <span class="dot ${online ? "on" : ""}">●</span> <span class="what">${what}</span>${more}`;
+    chip.title = `${d.name}: ${online ? "online" : "offline"}${d.loadedProject && d.loadedProject === d.deployedProject ? `, wgrany: ${d.deployedTitle} v${d.loadedRevision}` : ""}${d.lastSeen ? ", widziany " + when(d.lastSeen) : ""}. Kliknij, żeby zobaczyć roboty.`;
   }
 
   private async renderRobotsDialog() {
@@ -305,7 +361,7 @@ export class CloudUi {
     const [projectList, latestFw] = await Promise.all([cloud.listProjects(), latestFirmware()]);
     const projects = new Map(projectList.map((p) => [p.id, p]));
     for (const d of list) {
-      const online = d.lastSeen && Date.now() - d.lastSeen.getTime() < 6 * 60_000;
+      const online = isOnline(d);
       const row = document.createElement("div");
       row.className = "prow";
       row.innerHTML = `
@@ -426,6 +482,8 @@ export class CloudUi {
 }
 
 /** What the robot runs: deployed version, whether it already loaded it, and whether the project is newer. */
+const isOnline = (d: cloud.Device) => !!d.lastSeen && Date.now() - d.lastSeen.getTime() < 6 * 60_000;
+
 /** Version of the firmware the flasher on this site installs, e.g. "0.1.0+ea47fbd". */
 async function latestFirmware(): Promise<string> {
   try {

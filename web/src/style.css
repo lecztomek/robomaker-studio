@@ -480,7 +480,13 @@ details.flasher ol { padding-left: 20px; line-height: 1.5; }
 #codeview:not([hidden]) { display: flex; flex-direction: column; }
 #codeview pre { flex: 1; min-height: 0; margin-bottom: 0; }
 .maintabs .spacer { flex: 1; }
-.maintabs button.deploy { margin-bottom: 6px; border-radius: 8px; border: 1px solid #2f6fde; background: #eaf1ff; color: #1d4fa8; font-weight: 600; }
+.maintabs .robotchip, .maintabs .robotpanel { margin: 0 6px 6px 0; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 13px; white-space: nowrap; max-width: 280px; overflow: hidden; flex-shrink: 1; min-width: 60px; text-overflow: ellipsis; padding: 0 10px; cursor: pointer; }
+.maintabs button[data-view], .maintabs .robotpanel { flex-shrink: 0; }
+.robotchip .dot { color: #b3bccd; }
+.robotchip .dot.on { color: #22a35a; }
+.robotchip.ok .what { color: #176f2c; }
+.robotchip.warn .what { color: #9a6300; }
+.maintabs button.deploy { flex-shrink: 0; white-space: nowrap; margin-bottom: 6px; border-radius: 8px; border: 1px solid #2f6fde; background: #eaf1ff; color: #1d4fa8; font-weight: 600; }
 #deployList label.prow { cursor: pointer; }
 #deployList .pinfo { flex-direction: column; align-items: flex-start; }
 .row-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
