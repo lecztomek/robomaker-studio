@@ -49,7 +49,8 @@ void WifiPortal::startSta() {
 void WifiPortal::startAp() {
   if (apUp_) return;
   WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(apName_.c_str());  // open network
+  bool ok = WiFi.softAP(apName_.c_str());  // open network
+  if (!ok) dlog("[wifi] softAP FAILED");
   dns_.start(53, "*", WiFi.softAPIP());
   apUp_ = true;
   apOffAt_ = 0;
@@ -79,6 +80,12 @@ void WifiPortal::forgetWifi() {
 }
 
 void WifiPortal::loop(uint32_t now) {
+  if (now - lastStatusLog_ >= 10000) {  // periodic line, so a late-opened console still shows something
+    lastStatusLog_ = now;
+    dlogf("[wifi] mode %d, ap %s \"%s\" ch %d clients %d, sta %s\n", (int)WiFi.getMode(), apUp_ ? "on" : "off",
+          apName_.c_str(), (int)WiFi.channel(), apUp_ ? (int)WiFi.softAPgetStationNum() : 0,
+          staConnected() ? WiFi.localIP().toString().c_str() : "-");
+  }
   server_.handleClient();
   if (apUp_) dns_.processNextRequest();
 
