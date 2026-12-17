@@ -112,7 +112,9 @@ void WifiPortal::loop(uint32_t now) {
 }
 
 void WifiPortal::setupRoutes() {
-  server_.on("/", HTTP_GET, [this]() { server_.send_P(200, "text/html; charset=utf-8", kIndexHtml); });
+  server_.on("/", HTTP_GET, [this]() {
+    server_.sendHeader("Cache-Control", "no-cache");  // a reflashed robot must not show an old page
+    server_.send_P(200, "text/html; charset=utf-8", kIndexHtml); });
   server_.on("/api/status", HTTP_GET, [this]() {
     server_.sendHeader("Cache-Control", "no-store");
     server_.send(200, "application/json", buildStatusJson());

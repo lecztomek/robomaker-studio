@@ -302,7 +302,8 @@ export class CloudUi {
       }
     });
     if (!list.length) box.insertAdjacentHTML("beforeend", `<p class="muted">Nie masz jeszcze połączonych robotów.</p>`);
-    const projects = new Map((await cloud.listProjects()).map((p) => [p.id, p]));
+    const [projectList, latestFw] = await Promise.all([cloud.listProjects(), latestFirmware()]);
+    const projects = new Map(projectList.map((p) => [p.id, p]));
     for (const d of list) {
       const online = d.lastSeen && Date.now() - d.lastSeen.getTime() < 6 * 60_000;
       const row = document.createElement("div");
@@ -313,6 +314,7 @@ export class CloudUi {
           <span class="badge ${online ? "active" : ""}">${online ? "● online" : "offline"}</span>
           <small>${d.lastSeen ? "widziany " + when(d.lastSeen) : "jeszcze się nie zgłosił"}</small>
           <p>${programLine(d, projects)}</p>
+          ${firmwareLine(d, latestFw)}
         </div>
         <div class="pactions">
           <button data-a="panel" title="Otwórz panel sterowania na telefonie">🎛 Panel na telefonie</button>
@@ -424,6 +426,22 @@ export class CloudUi {
 }
 
 /** What the robot runs: deployed version, whether it already loaded it, and whether the project is newer. */
+/** Version of the firmware the flasher on this site installs, e.g. "0.1.0+ea47fbd". */
+async function latestFirmware(): Promise<string> {
+  try {
+    const m = await (await fetch("./firmware/manifest.json", { cache: "no-cache" })).json();
+    return String(m.version ?? "");
+  } catch {
+    return "";
+  }
+}
+
+function firmwareLine(d: cloud.Device, latest: string): string {
+  if (!d.fw) return "";
+  const old = latest && !latest.endsWith("dev") && d.fw !== latest;
+  return `<p class="muted">Oprogramowanie ESP: ${esc(d.fw)}${old ? ` <span class="badge">dostępne nowsze: ${esc(latest)} – wgraj je niżej</span>` : latest ? ` <span class="badge active">✓ najnowsze</span>` : ""}</p>`;
+}
+
 function programLine(d: cloud.Device, projects: Map<string, cloud.CloudProject>): string {
   if (!d.deployedProject) return "Program: — otwórz projekt i kliknij „📤 Wgraj na robota”";
   const p = projects.get(d.deployedProject);
@@ -442,8 +460,12 @@ let flasherLoaded = false;
 function loadFlasher() {
   if (flasherLoaded) return;
   flasherLoaded = true;
+  // Fresh manifest every time (GitHub Pages lets browsers cache it for 10 min); it points at
+  // the .bin files with ?v=<build>, so a new build is never flashed from an old cache.
+  const manifest = `./firmware/manifest.json?t=${Date.now()}`;
+  document.querySelector("esp-web-install-button")?.setAttribute("manifest", manifest);
   import("esp-web-tools").catch(() => {});
-  fetch("./firmware/manifest.json")
+  fetch(manifest)
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then((m: { version?: string }) => ($("fwVersion").textContent = `Wersja oprogramowania: ${m.version ?? "?"}`))
     .catch(() => ($("fwVersion").textContent = "Plik z oprogramowaniem jest dostępny tylko na stronie (GitHub Pages)."));

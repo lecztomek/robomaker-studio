@@ -39,7 +39,9 @@ jobs:
         with:
           path: ~/.platformio
           key: pio-${{ hashFiles('firmware/platformio.ini') }}
-      - run: pip install platformio && pio run -d ../firmware
+      - run: |
+          pip install platformio
+          PLATFORMIO_BUILD_FLAGS="-DFW_BUILD='\"${GITHUB_SHA::7}\"'" pio run -d ../firmware
       - run: ../firmware/tools/make_web_flasher.sh public/firmware
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3

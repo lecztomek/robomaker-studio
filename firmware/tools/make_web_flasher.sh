@@ -12,19 +12,20 @@ cp "$build/bootloader.bin" "$build/partitions.bin" "$build/firmware.bin" "$out/"
 boot_app0="$(find "${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/packages" -path '*framework-arduinoespressif32*' -name boot_app0.bin | head -1)"
 cp "$boot_app0" "$out/boot_app0.bin"
 # Offsets: ESP32-S3 bootloader 0x0, partition table 0x8000, otadata 0xe000, app0 0x10000 (partitions.csv).
+v="$(echo "${GITHUB_SHA:-dev}" | cut -c1-7)"  # ?v= busts the browser cache of the .bin files
 cat > "$out/manifest.json" <<JSON
 {
   "name": "RoboMaker Studio ESP",
-  "version": "$version ($(echo "${GITHUB_SHA:-local}" | cut -c1-7))",
+  "version": "$version$v",
   "new_install_prompt_erase": true,
   "builds": [
     {
       "chipFamily": "ESP32-S3",
       "parts": [
-        { "path": "bootloader.bin", "offset": 0 },
-        { "path": "partitions.bin", "offset": 32768 },
-        { "path": "boot_app0.bin", "offset": 57344 },
-        { "path": "firmware.bin", "offset": 65536 }
+        { "path": "bootloader.bin?v=$v", "offset": 0 },
+        { "path": "partitions.bin?v=$v", "offset": 32768 },
+        { "path": "boot_app0.bin?v=$v", "offset": 57344 },
+        { "path": "firmware.bin?v=$v", "offset": 65536 }
       ]
     }
   ]
