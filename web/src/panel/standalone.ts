@@ -89,7 +89,9 @@ function connect(port: number) {
     for (const [id, v] of Object.entries(m.values)) view?.set(Number(id), v);
     const vm = VM_TEXT[m.vm ?? ""] ?? m.vm ?? "";
     if (m.robot === false) status(`program ${vm} · robot niepołączony`, "warn");
-    else status(`program ${vm}`, m.vm === "error" ? "bad" : "ok");
+    else status(`program ${vm}`, m.vm === "running" ? "ok" : m.vm === "error" ? "bad" : "warn");
+    // Stopped (e.g. on the test page) or crashed: the panel's buttons do nothing – offer a restart.
+    $("startBtn").hidden = !(m.vm === "stopped" || m.vm === "error");
   };
   sock.onclose = () => {
     clearInterval(hb);
@@ -125,6 +127,15 @@ function fit() {
 }
 const MAX_STRETCH = 1.15; // grids are shaped for the screen (designer "Ekran"); only small differences between models are stretched
 window.addEventListener("resize", fit);
+$("startBtn").addEventListener("click", async () => {
+  const b = $("startBtn") as HTMLButtonElement;
+  b.disabled = true;
+  try {
+    await fetch("/api/diag/vm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "start" }) });
+  } finally {
+    b.disabled = false;
+  }
+});
 window.addEventListener("orientationchange", () => setTimeout(fit, 300)); // iOS reports the new size late
 
 // A newly deployed project may change the panel: reload it when the page becomes visible again.
