@@ -1,4 +1,5 @@
 #include "vm_runner.h"
+#include "config.h"
 
 #include "diag_log.h"
 
@@ -90,7 +91,12 @@ void VmRunner::loop(uint32_t nowMs) {
     dlog("[vm] robot disconnected, motors stopped");
   }
   wasConnected_ = connected;
-  if (vm_ && !waitRobot_) vm_->tick(nowMs);
+  // 100 Hz is plenty for a toy robot; ticking every loop pass (~1 kHz) only burns CPU on
+  // programs whose loops have no wait.
+  if (vm_ && !waitRobot_ && nowMs - lastTickMs_ >= kVmTickMs) {
+    lastTickMs_ = nowMs;
+    vm_->tick(nowMs);
+  }
   flushMotors(nowMs);
 }
 
