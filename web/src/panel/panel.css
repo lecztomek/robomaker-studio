@@ -1,6 +1,7 @@
 /* Panel widgets: shared by the editor and the page the ESP serves. */
 /* --- panel --- */
 .panel-grid {
+  container-type: inline-size;
   display: grid;
   gap: 8px;
   width: 100%;
@@ -30,7 +31,7 @@
   border-radius: 10px;
   background: #2f384c;
   color: #e9eefb;
-  font-size: 14px;
+  font-size: clamp(10px, 1.7cqw, 14px); /* scale with the panel: small phone previews stay readable */
   overflow: hidden;
 }
 
@@ -75,7 +76,7 @@
   border-radius: 12px;
   background: #3b7dd8;
   color: white;
-  font-size: 20px;
+  font-size: clamp(12px, 2.5cqw, 20px);
   box-shadow: 0 4px 0 #285ea8;
   touch-action: none;
 }
