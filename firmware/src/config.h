@@ -22,6 +22,7 @@ constexpr uint32_t kApGraceAfterStaMs = 60000;
 // 15 dBm instead of the default ~20: plenty for a room, less heat on the tiny board.
 #include <WiFi.h>
 constexpr wifi_power_t kWifiTxPower = WIFI_POWER_15dBm;
+constexpr uint32_t kVmTickMs = 10;  // program step period
 constexpr uint32_t kStaRetryMs = 60000;  // setup network on: try the saved WiFi again this often
 
 constexpr uint32_t kPollPairedMs = 20000;

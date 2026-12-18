@@ -56,6 +56,7 @@ class VmRunner : public robovm::Host {
   float panel_[kPanelSlots] = {};
   std::bitset<kPanelSlots> panelSet_;  // widgets with a value (initial, input or program)
   bool wasConnected_ = false;
+  uint32_t lastTickMs_ = 0;
   // A (re)loaded program waits for the robot's first connection, so "when start" moves
   // the robot instead of running into the void. A later reconnect does not restart it.
   bool waitRobot_ = false;
