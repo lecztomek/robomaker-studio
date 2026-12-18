@@ -532,3 +532,28 @@ header select,
 .robotpane .small { font-size: 13px; }
 .badge.online { background: #dcf5e3; color: #176f2c; font-weight: 600; }
 .badge.big { font-size: 14px; padding: 3px 10px; }
+
+/* --- phone: one column; the editor fills the screen, simulator/robot below it --- */
+@media (max-width: 760px) {
+  html, body { height: auto; }
+  header { flex-wrap: wrap; padding: 6px 8px; gap: 6px; }
+  header .spacer, .logo small { display: none; }
+  .logo { flex-basis: 100%; margin: 0; }
+  #cloudStatus { order: 10; flex-basis: 100%; }
+  header button, header select { font-size: 13px; padding: 6px 8px; }
+  main { flex-direction: column; }
+  .workarea { flex: none; height: 78svh; }
+  .maintabs { flex-wrap: wrap; padding: 6px 6px 0; }
+  .maintabs .title { flex-basis: 100%; min-width: 0; margin: 0 0 6px; }
+  .maintabs .spacer { display: none; }
+  .maintabs button { padding: 6px 8px; font-size: 13px; }
+  aside { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+  #designer { flex-direction: column; overflow: auto; }
+  .designer-canvas { flex: none; padding: 8px; }
+  .designer-side { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  dialog { box-sizing: border-box; max-width: 96vw; padding: 14px; }
+  .phead { flex-wrap: wrap; }
+  .phead button { white-space: nowrap; }
+  .pageview { padding: 12px; }
+  #irSettings { grid-template-columns: 1fr; }
+}
