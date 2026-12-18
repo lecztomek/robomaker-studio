@@ -61,6 +61,7 @@ static void checkBootButton(uint32_t now) {
 }
 
 void setup() {
+  setCpuFrequencyMhz(160);  // plenty for the VM and the web server; runs cooler than 240 MHz
   Serial.begin(115200);
   delay(300);
   Serial.printf("\n[main] RoboMaker firmware %s\n", FW_VERSION);

@@ -51,6 +51,7 @@ void RobotLink::begin() {
 void RobotLink::taskEntry(void* self) { static_cast<RobotLink*>(self)->run(); }
 
 void RobotLink::run() {
+  int misses = 0;  // connect attempts in a row that did not find the robot
   for (;;) {
     if (scanReq_.exchange(false)) {
       dropConnection();
@@ -60,6 +61,7 @@ void RobotLink::run() {
     if (reconnectReq_.exchange(false)) {
       dlog("[ble] reconnect requested");
       dropConnection();
+      misses = 0;
     }
     if (state_ == State::Connected) {
       int rssi = client_ ? static_cast<NimBLEClient*>(client_)->getRssi() : 0;
@@ -70,7 +72,13 @@ void RobotLink::run() {
       vTaskDelay(pdMS_TO_TICKS(250));
       continue;
     }
-    if (!connectOnce()) sleepUnlessRequested(3000);
+    if (connectOnce()) {
+      misses = 0;
+    } else {
+      // Robot not around: back off 3 s → 10 s → 30 s, so the radio is mostly idle.
+      misses = misses < 10 ? misses + 1 : misses;
+      sleepUnlessRequested(misses < 3 ? 3000 : misses < 6 ? 10000 : 30000);
+    }
   }
 }
 
@@ -106,7 +114,7 @@ void RobotLink::explicitScan() {
   NimBLEScan* scan = NimBLEDevice::getScan();
   scan->setActiveScan(true);
   scan->setInterval(100);
-  scan->setWindow(99);
+  scan->setWindow(30);  // radio listens 30 % of the time: still catches the robot, much less heat
   NimBLEScanResults results = scan->getResults(5000, false);
   storeScan(toEntries(results));
   dlogf("[ble] scan done, %d devices", (int)results.getCount());
@@ -124,7 +132,7 @@ bool RobotLink::connectOnce() {
   NimBLEScan* scan = NimBLEDevice::getScan();
   scan->setActiveScan(true);
   scan->setInterval(100);
-  scan->setWindow(99);
+  scan->setWindow(30);  // radio listens 30 % of the time: still catches the robot, much less heat
   NimBLEScanResults results = scan->getResults(5000, false);  // blocking, 5 s
   storeScan(toEntries(results));
   const NimBLEAdvertisedDevice* found = nullptr;
