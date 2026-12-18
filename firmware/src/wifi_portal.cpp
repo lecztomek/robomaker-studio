@@ -42,6 +42,7 @@ void WifiPortal::startSta() {
   WiFi.mode(apUp_ ? WIFI_AP_STA : WIFI_STA);
   WiFi.setHostname("robomaker");
   WiFi.disconnect();
+  WiFi.setAutoReconnect(true);
   WiFi.begin(ssid.c_str(), pass.c_str());
   disconnectedSince_ = millis();
 }
@@ -55,6 +56,14 @@ void WifiPortal::startAp() {
   apUp_ = true;
   apOffAt_ = 0;
   dlogf("[wifi] access point \"%s\" at %s\n", apName_.c_str(), WiFi.softAPIP().toString().c_str());
+  if (hasCreds_ && !staConnected()) {
+    // While the station keeps hunting for the saved network it hops channels and the access
+    // point becomes hard to see (phones often miss it). Pause it; retry now and then.
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false);
+    lastStaTry_ = millis();
+    dlog("[wifi] saved network not found - setup network on, retrying every minute");
+  }
 }
 
 void WifiPortal::stopAp() {
@@ -91,6 +100,7 @@ void WifiPortal::loop(uint32_t now) {
 
   if (staConnected()) {
     disconnectedSince_ = 0;
+    if (!WiFi.getAutoReconnect()) WiFi.setAutoReconnect(true);
     if (!mdnsUp_ && MDNS.begin("robomaker")) {
       MDNS.addService("http", "tcp", 80);
       mdnsUp_ = true;
@@ -108,6 +118,12 @@ void WifiPortal::loop(uint32_t now) {
     }
     if (disconnectedSince_ == 0) disconnectedSince_ = now;
     if (!apUp_ && (!hasCreds_ || now - disconnectedSince_ > kWifiConnectTimeoutMs)) startAp();
+    // One quiet attempt at the saved network a minute, only while nobody uses the setup network.
+    if (apUp_ && hasCreds_ && now - lastStaTry_ > kStaRetryMs && WiFi.softAPgetStationNum() == 0) {
+      lastStaTry_ = now;
+      dlog("[wifi] retrying the saved network");
+      WiFi.begin(settings_->wifiSsid().c_str(), settings_->wifiPass().c_str());
+    }
   }
 }
 
