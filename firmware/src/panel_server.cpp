@@ -105,7 +105,9 @@ void PanelServer::loop(uint32_t now) {
   ws_.loop();
   // Safety: release buttons of a client that went silent (no heartbeat).
   for (uint8_t c = 0; c < panelcore::ButtonTracker::kClients; c++) {
-    if (buttons_.holdsAny(c) && now - lastMsgMs_[c] > kSilentReleaseMs) {
+    // Signed: lastMsgMs_ is stamped inside ws_.loop(), i.e. after `now` was taken, so the
+    // difference can be slightly negative – unsigned it wrapped and released every press at once.
+    if (buttons_.holdsAny(c) && (int32_t)(now - lastMsgMs_[c]) > (int32_t)kSilentReleaseMs) {
       dlogf("[panel] client %u silent, releasing its buttons\n", c);
       releaseClient(c);
     }
