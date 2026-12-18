@@ -125,6 +125,32 @@ function render(d: Diag) {
   if (atBottom) log.scrollTop = log.scrollHeight;
 }
 
+// ---------------------------------------------------------------- report ---
+
+// The page is plain http on the ESP, where navigator.clipboard is unavailable: copy from a
+// selected textarea (works in Safari and Chrome); the text stays visible for manual copying.
+$("reportBtn").addEventListener("click", async () => {
+  const ta = $<HTMLTextAreaElement>("reportText");
+  let body: string;
+  try {
+    body = JSON.stringify(await (await fetch("/api/diag", { cache: "no-store" })).json(), null, 1);
+  } catch (e) {
+    body = `nie udało się pobrać /api/diag: ${(e as Error).message}`;
+  }
+  ta.value = `RoboMaker – raport ESP\n${new Date().toISOString()} · ${location.host} · ${navigator.userAgent}\n\n${body}`;
+  ta.hidden = false;
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, ta.value.length);
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    /* manual copy */
+  }
+  $("reportBtn").textContent = ok ? "✓ Skopiowano – wklej w wiadomości" : "Zaznacz tekst poniżej i skopiuj";
+});
+
 let busy = false;
 async function poll() {
   if (busy) return;

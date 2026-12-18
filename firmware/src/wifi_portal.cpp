@@ -44,6 +44,7 @@ void WifiPortal::startSta() {
   WiFi.disconnect();
   WiFi.setAutoReconnect(true);
   WiFi.begin(ssid.c_str(), pass.c_str());
+  WiFi.setTxPower(kWifiTxPower);
   disconnectedSince_ = millis();
 }
 
@@ -51,6 +52,7 @@ void WifiPortal::startAp() {
   if (apUp_) return;
   WiFi.mode(WIFI_AP_STA);
   bool ok = WiFi.softAP(apName_.c_str());  // open network
+  WiFi.setTxPower(kWifiTxPower);
   if (!ok) dlog("[wifi] softAP FAILED");
   dns_.start(53, "*", WiFi.softAPIP());
   apUp_ = true;
