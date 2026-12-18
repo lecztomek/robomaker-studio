@@ -17,8 +17,14 @@ void MotorController::run(size_t motor, Direction direction, float power, uint32
                           uint32_t durationMs) {
   if (motor >= kMotorCount) return;
   Motor& m = motors_[motor];
+  const uint8_t p = encodePower(power);
+  // Programs often repeat the same command in a tight loop: resend only on a real change
+  // (the lease renewal in poll() keeps unchanged motion alive), or the BLE link floods.
+  if (durationMs == kUntilStopped && m.active && m.continuous && m.direction == direction &&
+      m.power == p)
+    return;
   m.direction = direction;
-  m.power = encodePower(power);
+  m.power = p;
   m.continuous = durationMs == kUntilStopped;
   m.endMs = m.continuous ? 0 : nowMs + durationMs;
   m.active = m.continuous || durationMs >= kDurationUnitMs;
@@ -26,14 +32,16 @@ void MotorController::run(size_t motor, Direction direction, float power, uint32
 }
 
 void MotorController::stop(size_t motor) {
-  if (motor >= kMotorCount) return;
+  if (motor >= kMotorCount || !motors_[motor].active) return;
   motors_[motor].active = false;
   dirty_ = true;
 }
 
 void MotorController::stopAll() {
-  for (auto& m : motors_) m.active = false;
-  dirty_ = true;
+  for (auto& m : motors_) {
+    if (m.active) dirty_ = true;
+    m.active = false;
+  }
 }
 
 uint32_t MotorController::remainingMs(const Motor& m, uint32_t nowMs) const {
