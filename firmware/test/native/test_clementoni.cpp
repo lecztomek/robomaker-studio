@@ -82,6 +82,27 @@ TEST_CASE("motor controller: continuous motion is a renewed lease") {
   CHECK_FALSE(mc.poll(2000, p));  // stopped: no more traffic
 }
 
+TEST_CASE("motor controller: repeating the same command in a loop sends nothing extra") {
+  MotorController mc({500, 200});
+  MotorPacket p;
+  mc.stop(0);
+  mc.stopAll();
+  CHECK_FALSE(mc.poll(0, p));  // already stopped
+  mc.run(0, Direction::Forward, 0.5f, 1000);
+  REQUIRE(mc.poll(1000, p));
+  for (uint32_t t = 1001; t < 1200; ++t) {
+    mc.run(0, Direction::Forward, 0.5f, t);  // same command every millisecond
+    CHECK_FALSE(mc.poll(t, p));
+  }
+  REQUIRE(mc.poll(1200, p));  // only the lease renewal
+  mc.run(0, Direction::Forward, 0.8f, 1201);
+  CHECK(mc.poll(1201, p));  // a real change goes out at once
+  mc.stop(0);
+  REQUIRE(mc.poll(1202, p));
+  mc.stop(0);
+  CHECK_FALSE(mc.poll(1203, p));
+}
+
 TEST_CASE("motor controller: short timed move is sent once") {
   MotorController mc({500, 200});
   MotorPacket p;
