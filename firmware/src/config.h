@@ -19,6 +19,7 @@ constexpr uint32_t kForgetWifiHoldMs = 3000;
 
 constexpr uint32_t kWifiConnectTimeoutMs = 20000;
 constexpr uint32_t kApGraceAfterStaMs = 60000;
+constexpr uint32_t kStaRetryMs = 60000;  // setup network on: try the saved WiFi again this often
 
 constexpr uint32_t kPollPairedMs = 20000;
 constexpr uint32_t kPollUnpairedMs = 5000;

@@ -36,4 +36,5 @@ class WifiPortal {
   uint32_t disconnectedSince_ = 0;
   uint32_t apOffAt_ = 0;
   uint32_t lastStatusLog_ = 0;
+  uint32_t lastStaTry_ = 0;
 };
