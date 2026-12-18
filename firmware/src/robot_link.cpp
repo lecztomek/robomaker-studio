@@ -69,7 +69,7 @@ void RobotLink::run() {
         Lock l(dmutex_);
         rssi_ = rssi;
       }
-      vTaskDelay(pdMS_TO_TICKS(250));
+      sleepUnlessRequested(2000);  // signal strength for the test page; no need to ask more often
       continue;
     }
     if (connectOnce()) {
@@ -158,6 +158,9 @@ bool RobotLink::connectOnce() {
 
   state_ = State::Connecting;
   NimBLEClient* c = NimBLEDevice::createClient();
+  // 30–50 ms connection interval (units of 1.25 ms): fast enough for driving, and the radio
+  // sleeps most of the time instead of waking every 7.5 ms.
+  c->setConnectionParams(24, 40, 0, 400);
   client_ = c;
   c->setClientCallbacks(gCallbacks, false);
   c->setConnectTimeout(10000);

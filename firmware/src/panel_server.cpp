@@ -68,10 +68,15 @@ void PanelServer::releaseClient(uint8_t num) {
 
 void PanelServer::handleInput(uint8_t num, const panelcore::InMessage& m) {
   const panelcore::Widget* w = panel_.find(m.id);
-  if (!w || !w->isInput()) return;
+  if (!w || !w->isInput()) {
+    dlogf("[panel] input #%u ignored: %s\n", m.id, w ? "not an input" : "no such widget in the loaded panel");
+    return;
+  }
   float v = m.v;
   if (w->type == panelcore::WType::Button || w->type == panelcore::WType::Toggle) v = v != 0 ? 1.0f : 0.0f;
   if (w->type == panelcore::WType::Button) buttons_.set(num, m.id, v != 0);
+  if (w->type == panelcore::WType::Button || w->type == panelcore::WType::Toggle)
+    dlogf("[panel] client %u: #%u = %g (program %s)\n", num, m.id, v, vm_->stateName());  // sliders would flood the log
   vm_->panelInput(m.id, v);
 }
 

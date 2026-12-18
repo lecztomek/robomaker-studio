@@ -4,7 +4,7 @@
 
 #include "diagcore.h"
 
-static diagcore::LogRing gRing(30);
+static diagcore::LogRing gRing(60);
 static SemaphoreHandle_t gMutex = nullptr;
 static portMUX_TYPE gInitMux = portMUX_INITIALIZER_UNLOCKED;
 
