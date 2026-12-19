@@ -231,41 +231,42 @@ test("a block pointing at a removed widget is a clear error", () => {
   assert.match(c.errors[0], /element panelu/);
 });
 
-test("steering car: gas speeds up, reverse is constant, steering returns to the middle", () => {
+test("steering car: gas speeds up, reverse is constant, steering holds its position", () => {
   const { vm, host, step } = run(example("Auto z kierownicą"), examplePanel("Auto z kierownicą"));
-  panelInput(vm, host, 0, 1); // Gaz held
+  panelInput(vm, host, 0, 1); // Gaz held (the kit's drive turns "left" for forward)
   step(50);
-  assert.equal(host.power(0), 20);
+  assert.equal(host.power(0), -20);
   step(1000);
-  const mid = host.power(0);
+  const mid = -host.power(0);
   assert.ok(mid > 50 && mid < 100, String(mid));
   step(2000);
-  assert.equal(host.power(0), 100);
+  assert.equal(host.power(0), -100);
   assert.equal(host.panel.get(4), 100);
   panelInput(vm, host, 0, 0);
   step(200);
   assert.equal(host.power(0), 0);
   panelInput(vm, host, 1, 1); // Wstecz: constant
   step(50);
-  assert.equal(host.power(0), -50);
+  assert.equal(host.power(0), 50);
   step(2000);
-  assert.equal(host.power(0), -50);
+  assert.equal(host.power(0), 50);
   panelInput(vm, host, 1, 0);
   step(20);
   assert.equal(host.power(0), 0);
-  // Steering: integrate M2 to a wheel angle; after release it must come back to ~0.
+  // Steering: integrate M2 to a wheel angle; it turns while held and stays after release.
   let angle = 0;
   const wheel = () => (angle += host.power(1) / 1000);
-  panelInput(vm, host, 2, 1); // ◀ held 0.25 s (shorter than full lock)
+  panelInput(vm, host, 2, 1); // ◀ held 0.25 s
   step(250, wheel);
-  assert.ok(angle < -10, String(angle));
+  assert.ok(angle > 10, String(angle));
   panelInput(vm, host, 2, 0);
+  const held = angle;
   step(1000, wheel);
-  assert.ok(Math.abs(angle) < 1, String(angle));
-  panelInput(vm, host, 3, 1); // ▶ held 2 s: only 0.4 s of turning, then back the same
+  assert.ok(Math.abs(angle - held) < 0.5, String(angle - held)); // no automatic return
+  panelInput(vm, host, 3, 1); // ▶ held 2 s: turns at most 0.4 s
   step(2000, wheel);
+  assert.ok(angle < held - 20 && angle > held - 26, String(angle - held));
   panelInput(vm, host, 3, 0);
-  step(1000, wheel);
-  assert.ok(Math.abs(angle) < 1, String(angle));
+  step(100, wheel);
   assert.equal(host.power(1), 0);
 });
