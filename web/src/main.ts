@@ -61,12 +61,15 @@ Blockly.setLocale(pl as unknown as Record<string, string>);
 Blockly.defineBlocksWithJsonArray(BLOCK_DEFS);
 setPanelProvider(() => project.panel);
 
+// Phones: categories in a row above the blocks (a side column eats a third of the width), smaller blocks.
+const PHONE = matchMedia("(max-width: 760px)").matches;
 const workspace = Blockly.inject("blockly", {
   toolbox: TOOLBOX as Blockly.utils.toolbox.ToolboxDefinition,
+  horizontalLayout: PHONE,
   renderer: "zelos",
   media: "./blockly-media/", // bundled, no external requests
   trashcan: true,
-  zoom: { controls: true, wheel: true, startScale: 0.8 },
+  zoom: { controls: true, wheel: true, startScale: PHONE ? 0.6 : 0.8 },
   move: { scrollbars: true, drag: true, wheel: true },
   grid: { spacing: 24, length: 2, colour: "#e3e7f0", snap: true },
 });

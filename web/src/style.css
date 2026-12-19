@@ -536,11 +536,15 @@ header select,
 /* --- phone: one column; the editor fills the screen, simulator/robot below it --- */
 @media (max-width: 760px) {
   html, body { height: auto; }
-  header { flex-wrap: wrap; padding: 6px 8px; gap: 6px; }
+  header { flex-wrap: wrap; padding: 6px; gap: 4px; }
   header .spacer, .logo small { display: none; }
-  .logo { flex-basis: 100%; margin: 0; }
-  #cloudStatus { order: 10; flex-basis: 100%; }
-  header button, header select { font-size: 13px; padding: 6px 8px; }
+  .logo { display: none; }
+  #examples { max-width: 110px; }
+  #account { max-width: 120px; }
+  #cloudStatus { order: 10; flex-basis: 100%; font-size: 12px; }
+  #blockly .blocklyToolboxCategory { padding: 0 2px; }
+  #blockly .blocklyToolboxCategoryLabel { font-size: 13px; }
+  header button, header select { font-size: 13px; padding: 4px 7px; }
   main { flex-direction: column; }
   .workarea { flex: none; height: 78svh; }
   .maintabs { flex-wrap: wrap; padding: 6px 6px 0; }
