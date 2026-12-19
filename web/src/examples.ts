@@ -102,37 +102,19 @@ const pedal = (widget: number, dir: 1 | -1): BlockJson =>
 // Reverse: constant power while held.
 const reverse = (widget: number): BlockJson =>
   chain(
-    button(widget, "ON", motor(0, -1, 50), show({ type: "math_number", fields: { NUM: -50 } })),
+    button(widget, "ON", motor(0, 1, 50), show({ type: "math_number", fields: { NUM: -50 } })),
   );
-// Steering without a position sensor: turn while held (at most STEER_S seconds, to the end
-// stop); on release turn back for as long as it turned → wheels back in the middle.
+// Steering: turn while held (at most STEER_S seconds – no position sensor, spare the end stop);
+// on release the wheels stay where they are.
 const STEER_S = 0.4;
 const steerPower = (): BlockJson => ({ type: "rm_widget_value", fields: { WIDGET: "5" } });
-const time = (): BlockJson => ({ type: "rm_time" });
-const steerPress = (widget: number, dir: 1 | -1): BlockJson =>
-  button(widget, "ON", setVar("vSteer", time()), {
+const steer = (widget: number, dir: 1 | -1): BlockJson =>
+  button(widget, "ON", {
     type: "rm_motor_run_for",
     fields: { MOTOR: "1", DIR: String(dir) },
     inputs: { POWER: blk(steerPower()), SECONDS: num(STEER_S) },
   });
-const steerRelease = (widget: number, dir: 1 | -1): BlockJson =>
-  button(
-    widget,
-    "OFF",
-    setVar("vSteer", { type: "rm_arith", fields: { OP: "SUB" }, inputs: { A: blk(time()), B: blk(v("vSteer")) } }),
-    {
-      type: "controls_if",
-      inputs: {
-        IF0: blk({ type: "logic_compare", fields: { OP: "GT" }, inputs: { A: blk(v("vSteer")), B: num(STEER_S) } }),
-        DO0: blk(setVar("vSteer", { type: "math_number", fields: { NUM: STEER_S } })),
-      },
-    },
-    {
-      type: "rm_motor_run_for",
-      fields: { MOTOR: "1", DIR: String(-dir) },
-      inputs: { POWER: blk(steerPower()), SECONDS: blk(v("vSteer")) },
-    },
-  );
+const steerStop = (widget: number): BlockJson => button(widget, "OFF", { type: "rm_motor_stop", fields: { MOTOR: "1" } });
 
 const steerPanel: Panel = {
   cols: 14,
@@ -151,22 +133,21 @@ const steerPanel: Panel = {
 const steerExample: Example = {
   title: "Auto z kierownicą",
   description:
-    "M1 – napęd tylnej osi, M2 – skręt przedniej osi. Im dłużej trzymasz „Gaz”, tym szybciej jedzie (20–100 %); „Wstecz” – stała prędkość. Po puszczeniu ◀ ▶ koła wracają na środek (skręt najwyżej 0,4 s – dopasuj do swojego auta). Jeśli coś kręci w złą stronę, zamień „obrót w prawo/lewo”.",
+    "M1 – napęd tylnej osi, M2 – skręt przedniej osi. Im dłużej trzymasz „Gaz”, tym szybciej jedzie (20–100 %); „Wstecz” – stała prędkość. ◀ ▶ skręcają, póki trzymasz (najwyżej 0,4 s), po puszczeniu koła zostają skręcone. Jeśli coś kręci w złą stronę, zamień „obrót w prawo/lewo”.",
   panel: steerPanel,
   blocks: {
     variables: [
       { name: "moc", id: "vPower" },
-      { name: "skręt", id: "vSteer" },
     ],
     blocks: {
       blocks: [
-        at(pedal(0, 1), 20, 20),
+        at(pedal(0, -1), 20, 20),
         at(reverse(1), 20, 600),
         at(button(1, "OFF", { type: "rm_motor_stop", fields: { MOTOR: "0" } }, show({ type: "math_number", fields: { NUM: 0 } })), 20, 770),
-        at(steerPress(2, -1), 620, 20),
-        at(steerRelease(2, -1), 620, 180),
-        at(steerPress(3, 1), 620, 520),
-        at(steerRelease(3, 1), 620, 680),
+        at(steer(2, 1), 620, 20),
+        at(steerStop(2), 620, 180),
+        at(steer(3, -1), 620, 320),
+        at(steerStop(3), 620, 480),
       ],
     },
   },
