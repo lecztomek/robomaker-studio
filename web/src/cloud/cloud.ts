@@ -2,7 +2,7 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import {
-  addDoc, collection, increment, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query,
+  addDoc, arrayRemove, arrayUnion, collection, increment, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query,
   serverTimestamp, setDoc, updateDoc, where, type Timestamp,
 } from "firebase/firestore";
 import { firebaseConfig } from "./config.ts";
@@ -139,6 +139,10 @@ export interface Device {
   fw: string;
   localIp: string;
   apName: string;
+  /** I claimed it (may unpair it); otherwise I joined with its code. */
+  mine: boolean;
+  /** How many people use it (owner included). */
+  people: number;
 }
 
 export const PAIR_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -149,48 +153,69 @@ export function normalizeCode(input: string): string | null {
   return c.length === 6 && [...c].every((ch) => PAIR_ALPHABET.includes(ch)) ? c : null;
 }
 
+/** Robots I claimed or joined (shared robots, docs/device-cloud.md). */
 export async function listDevices(): Promise<Device[]> {
-  const snap = await getDocs(query(collection(db, "devices"), where("owner", "==", uid())));
-  return snap.docs.map((d) => ({
-    id: d.id,
-    name: d.get("name") ?? "Robot",
-    lastSeen: date(d.get("lastSeen")),
-    deployRev: d.get("deployRev") ?? null,
-    deployedProject: d.get("deployedProject") ?? null,
-    deployedTitle: d.get("deployedTitle") ?? "",
-    deployedRevision: d.get("deployedRevision") ?? null,
-    loadedProject: d.get("loadedProject") ?? null,
-    loadedRevision: d.get("loadedRevision") ?? null,
-    fw: d.get("fw") ?? "",
-    localIp: d.get("localIp") ?? "",
-    apName: d.get("apName") ?? "",
-  }));
+  const me = uid();
+  const devices = collection(db, "devices");
+  const [owned, joined] = await Promise.all([
+    getDocs(query(devices, where("owner", "==", me))),
+    // Denied while the old rules (before sharing) are deployed: then only own robots.
+    getDocs(query(devices, where("users", "array-contains", me))).then((s) => s.docs, () => []),
+  ]);
+  const seen = new Map<string, (typeof owned.docs)[number]>();
+  for (const d of [...owned.docs, ...joined]) seen.set(d.id, d);
+  return [...seen.values()].map((d) => {
+    const users = (d.get("users") as string[] | undefined) ?? [];
+    return {
+      id: d.id,
+      name: d.get("name") ?? "Robot",
+      lastSeen: date(d.get("lastSeen")),
+      deployRev: d.get("deployRev") ?? null,
+      deployedProject: d.get("deployedProject") ?? null,
+      deployedTitle: d.get("deployedTitle") ?? "",
+      deployedRevision: d.get("deployedRevision") ?? null,
+      loadedProject: d.get("loadedProject") ?? null,
+      loadedRevision: d.get("loadedRevision") ?? null,
+      fw: d.get("fw") ?? "",
+      localIp: d.get("localIp") ?? "",
+      apName: d.get("apName") ?? "",
+      mine: d.get("owner") === me,
+      people: new Set([d.get("owner"), ...users]).size,
+    };
+  });
 }
 
-export async function claimDevice(code: string, name: string) {
+/**
+ * Enter the code shown by the robot: claims a new robot, or joins one that someone already uses.
+ * Returns whether we joined an existing robot. The code stays valid for others until it expires.
+ */
+export async function claimDevice(code: string, name: string): Promise<{ device: string; joined: boolean }> {
   const p = await getDoc(doc(db, "pairing", code)).catch(() => null);
-  if (!p?.exists()) throw new Error("Nie ma takiego kodu. Sprawdź kod na stronie robota (ważny 15 minut).");
+  if (!p?.exists()) throw new Error("Nie ma takiego kodu. Sprawdź kod na stronie robota albo w jego panelu (ważny ok. 15 minut).");
   const device = p.get("device") as string;
+  const me = uid();
   try {
-    await setDoc(doc(db, "devices", device), {
-      owner: uid(),
-      name,
-      pairCode: code,
-      pairedAt: serverTimestamp(),
-    });
+    await setDoc(doc(db, "devices", device), { owner: me, users: [me], name, pairCode: code, pairedAt: serverTimestamp() });
+    return { device, joined: false };
   } catch {
-    throw new Error("Nie udało się połączyć – kod wygasł albo robot jest już połączony z innym kontem.");
+    // already someone's robot: join it
   }
-  await deleteDoc(doc(db, "pairing", code)).catch(() => {});
-  return device;
+  try {
+    await updateDoc(doc(db, "devices", device), { users: arrayUnion(me), joinCode: code });
+    return { device, joined: true };
+  } catch {
+    throw new Error("Nie udało się połączyć – kod wygasł albo już używasz tego robota.");
+  }
 }
 
 export async function renameDevice(id: string, name: string) {
   await updateDoc(doc(db, "devices", id), { name });
 }
 
-export async function unpairDevice(id: string) {
-  await deleteDoc(doc(db, "devices", id));
+/** The owner unpairs the robot for everyone; anyone else only stops using it. */
+export async function unpairDevice(id: string, mine: boolean) {
+  if (mine) await deleteDoc(doc(db, "devices", id));
+  else await updateDoc(doc(db, "devices", id), { users: arrayRemove(uid()) });
 }
 
 export interface Deployment {

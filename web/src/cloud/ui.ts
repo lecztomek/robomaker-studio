@@ -415,9 +415,9 @@ export class CloudUi {
     const list = await cloud.listDevices();
     box.innerHTML = `
       <form class="pair">
-        <b>Połącz nowego robota</b>
-        <p class="muted">Włącz robota, połącz telefon lub komputer z jego WiFi <i>RoboMaker-…</i>
-          (albo otwórz <i>robomaker.local</i>) i przepisz kod ze strony robota.</p>
+        <b>Połącz robota</b>
+        <p class="muted">Przepisz kod ze strony robota (<i>robomaker.local</i> albo jego WiFi <i>RoboMaker-…</i>)
+          lub z jego panelu (👥). Jeśli robota używa już ktoś inny, dołączysz do niego – kilka osób może mieć ten sam robot.</p>
         <input name="code" placeholder="Kod, np. ABC-123" maxlength="7" autocomplete="off" required>
         <input name="name" placeholder="Nazwa robota" value="Mój robot" required>
         <button>🔗 Połącz</button>
@@ -432,7 +432,8 @@ export class CloudUi {
       if (!code) return void (err.textContent = "Kod ma 6 znaków, np. ABC-123.");
       err.textContent = "Łączę…";
       try {
-        await cloud.claimDevice(code, String(f.get("name")).trim() || "Robot");
+        const r = await cloud.claimDevice(code, String(f.get("name")).trim() || "Robot");
+        if (r.joined) alert("Dołączono do robota, którego używa już ktoś inny. Możesz na niego wgrywać i sterować nim.");
         this.renderRobotsDialog();
       } catch (e) {
         err.textContent = (e as Error).message;
@@ -450,13 +451,16 @@ export class CloudUi {
           <b>🤖 ${esc(d.name)}</b>
           <span class="badge big ${online ? "online" : ""}">${online ? "● online" : "○ offline"}</span>
           <small>${d.lastSeen ? "widziany " + when(d.lastSeen) : "jeszcze się nie zgłosił"}</small>
+          ${d.mine ? (d.people > 1 ? `<span class="badge">👥 ${d.people} osoby</span>` : "") : `<span class="badge">👥 współdzielony</span>`}
           <p>${programLine(d, projects)}</p>
           ${firmwareLine(d, latestFw)}
         </div>
         <div class="pactions">
           <button data-a="panel" title="Otwórz panel sterowania na telefonie">🎛 Panel na telefonie</button>
           <button data-a="rename">✏ Nazwa</button>
-          <button data-a="unpair" class="danger" title="Odłącz od konta">Odłącz</button>
+          ${d.mine
+            ? `<button data-a="unpair" class="danger" title="Odłącz od konta – dla wszystkich">Odłącz</button>`
+            : `<button data-a="unpair" class="danger" title="Przestań używać tego robota">Opuść</button>`}
         </div>`;
       row.querySelector('[data-a="panel"]')!.addEventListener("click", () => showPanelLink(d, !!online));
       row.querySelector('[data-a="rename"]')!.addEventListener("click", async () => {
@@ -466,8 +470,11 @@ export class CloudUi {
         this.renderRobotsDialog();
       });
       row.querySelector('[data-a="unpair"]')!.addEventListener("click", async () => {
-        if (!confirm(`Odłączyć „${d.name}” od konta? Robot pokaże nowy kod parowania.`)) return;
-        await cloud.unpairDevice(d.id);
+        const q = d.mine
+          ? `Odłączyć „${d.name}”? ${d.people > 1 ? "Przestanie go widzieć też " + (d.people - 1) + " inna osoba/osoby. " : ""}Robot będzie można połączyć ponownie kodem.`
+          : `Przestać używać „${d.name}”? Wrócisz, wpisując jego kod.`;
+        if (!confirm(q)) return;
+        await cloud.unpairDevice(d.id, d.mine);
         this.renderRobotsDialog();
       });
       box.append(row);

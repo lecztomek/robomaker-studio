@@ -10,7 +10,7 @@
 struct CloudStatus {
   enum class State : uint8_t { Offline, Connecting, Unpaired, Paired, Error };
   State state = State::Offline;
-  char pairCode[8] = "";      // "ABC-123" while unpaired
+  char pairCode[8] = "";      // "ABC-123": claims the robot, then lets others join
   char deviceName[48] = "";
   char error[120] = "";       // last error (empty = none)
   char notice[120] = "";      // e.g. project with block errors was ignored
@@ -28,6 +28,7 @@ class DeviceSync {
   void step();
   bool ensureIdentity();
   bool ensureToken();
+  bool ensurePairCode();
   void handleUnpaired();
   void handlePaired(const cloudutil::DeviceDoc& d);
   void downloadDeployment(const cloudutil::DeviceDoc& d);

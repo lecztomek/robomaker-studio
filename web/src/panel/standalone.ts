@@ -38,6 +38,25 @@ function message(text: string) {
   $("msg").textContent = text;
 }
 
+// The robot's current pairing code: whoever has it can join the robot on the website.
+async function pollCode() {
+  try {
+    const s = await (await fetch("/api/status", { cache: "no-store" })).json();
+    const code: string = s.cloud?.code ?? "";
+    $("code").textContent = code;
+    $("codeBtn").hidden = !code;
+  } catch {
+    /* keep the last one */
+  }
+  setTimeout(pollCode, 30000);
+}
+$("codeBtn").addEventListener("click", () =>
+  alert(
+    `Kod robota: ${$("code").textContent}\n\nKto chce też używać tego robota, wpisuje ten kod na stronie RoboMaker Studio → 🤖 Roboty. Kod zmienia się co kilkanaście minut.`,
+  ),
+);
+pollCode();
+
 async function load() {
   let info: PanelInfo;
   try {

@@ -10,7 +10,8 @@ Firebase console prerequisite: Authentication → Sign-in method → **Anonymous
 
 ```
 pairing/{code}       device (= device uid), createdAt (server time)       written by ESP
-devices/{deviceUid}  owner, name, pairCode, pairedAt,                     created by web (claim)
+devices/{deviceUid}  owner, users[], name, pairCode, pairedAt,          created by web (claim)
+                     users[], joinCode                                    web: others join (sharing)
                      deployRev, deployedAt, deployedProject,              written by web on
                      deployedTitle, deployedRevision,                     "📤 Wgraj na robota"
                      program, panel, settings                             (the deployment)
@@ -31,6 +32,18 @@ Default poll period: 20 s (≈ 4 300 reads/day per online device; free tier is 5
 
 Pairing code: 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, shown as
 `ABC-123` (stored without the dash), valid 15 minutes.
+
+## Sharing a robot
+
+Several people can use one robot. `owner` claimed it and is the only one who can unpair it
+(delete the doc) or remove others from `users`. Everyone in `users` can deploy, rename it and
+see it in "🤖 Roboty". The robot keeps a fresh pairing code **also while paired** (rotated before
+it expires, the old `pairing/{code}` is deleted) and shows it on its status page and in the
+panel header (👥). Entering that code on the web claims the robot if nobody has it, otherwise
+adds yourself: `update` with `users: arrayUnion(me)` and `joinCode: code` – the rules check the
+code is a fresh one of this robot and that only you were added. A member leaves with
+`arrayRemove(me)`. Robots claimed before sharing have no `users`; they keep working and the
+first join creates the list.
 
 ## ESP flow
 
@@ -59,6 +72,7 @@ All REST calls use `key=<apiKey>` from the public web config.
      page and the serial console; poll every 5 s.
    Poll with `?mask.fieldPaths=owner&mask.fieldPaths=name&mask.fieldPaths=deployRev`.
    - **200 → paired.** Read `owner`, `name`, `deployRev` (integer, may be absent = nothing deployed).
+     Keep a pairing code as above (for others to join, see "Sharing a robot").
 4. **Download.** When `deployRev` differs from the cached one:
    `GET …/documents/devices/{uid}?mask.fieldPaths=deployRev&mask.fieldPaths=deployedProject&mask.fieldPaths=deployedTitle&mask.fieldPaths=deployedRevision&mask.fieldPaths=program&mask.fieldPaths=panel&mask.fieldPaths=settings`,
    base64-decode `program`, verify with RoboVM, store program + panel + settings +
@@ -78,8 +92,9 @@ Offline: without WiFi or cloud, the ESP runs the cached program from LittleFS.
 ## Web flow
 
 "🤖 Roboty": enter the code → read `pairing/{code}` →
-create `devices/{deviceUid}` with `{owner, name, pairCode, pairedAt}`
-→ delete `pairing/{code}`. "📤 Wgraj" (Robot tab next to the simulator) saves the
+create `devices/{deviceUid}` with `{owner, users: [owner], name, pairCode, pairedAt}`,
+or, when the robot is already someone's, join it (see "Sharing a robot"). The code is not
+deleted: others may still use it until it expires. "📤 Wgraj" (Robot tab next to the simulator) saves the
 project, compiles it and writes the deployment to the chosen robot(s).
 
 ## Versions
