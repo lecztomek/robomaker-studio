@@ -167,14 +167,16 @@ void DeviceSync::step() {
   handlePaired(dev);
 }
 
-void DeviceSync::handleUnpaired() {
-  ok();
+// Keeps a code younger than kPairCodeMaxAgeSec in pairing/{code}: before pairing it claims the
+// robot, afterwards it lets more people join (docs/device-cloud.md). False on a cloud error.
+bool DeviceSync::ensurePairCode() {
   String code = settings_->pairCode();
   uint32_t created = settings_->pairCodeEpoch();
   uint32_t nowEpoch = (uint32_t)time(nullptr);
   bool valid = cloudutil::isValidPairCode(code.c_str()) && nowEpoch >= created &&
                nowEpoch - created < kPairCodeMaxAgeSec;
   if (!valid) {
+    if (cloudutil::isValidPairCode(code.c_str())) fb_.deletePairing(code.c_str());  // expired: tidy up
     code = "";
     for (int attempt = 0; attempt < 5 && code.length() == 0; attempt++) {
       uint32_t rnd[cloudutil::kPairCodeLen];
@@ -191,36 +193,45 @@ void DeviceSync::handleUnpaired() {
         setError(fb_.lastError().c_str());
         setState(CloudStatus::State::Error);
         backoff();
-        return;
+        return false;
       }
     }
     if (code.length() == 0) {
       setError("Nie udalo sie utworzyc kodu parowania");
       backoff();
-      return;
+      return false;
     }
   }
   char shown[8];
   cloudutil::formatPairCode(code.c_str(), shown);
   xSemaphoreTake(mutex_, portMAX_DELAY);
-  status_.state = CloudStatus::State::Unpaired;
   strlcpy(status_.pairCode, shown, sizeof status_.pairCode);
+  xSemaphoreGive(mutex_);
+  return true;
+}
+
+void DeviceSync::handleUnpaired() {
+  ok();
+  if (!ensurePairCode()) return;
+  xSemaphoreTake(mutex_, portMAX_DELAY);
+  status_.state = CloudStatus::State::Unpaired;
   status_.deviceName[0] = 0;
+  String shown = status_.pairCode;
   xSemaphoreGive(mutex_);
   static uint32_t lastPrint = 0;
   if (millis() - lastPrint > 30000 || lastPrint == 0) {
     lastPrint = millis();
-    dlogf("[cloud] pairing code: %s\n", shown);
+    dlogf("[cloud] pairing code: %s\n", shown.c_str());
   }
   heartbeatDue_ = true;
   nextActionMs_ = millis() + kPollUnpairedMs;
 }
 
 void DeviceSync::handlePaired(const cloudutil::DeviceDoc& d) {
-  settings_->clearPairCode();
+  // Paired robots keep a fresh code too, so more people can join (shown on the status page and panel).
+  ensurePairCode();  // a failure only postpones the code; deployments must keep working
   xSemaphoreTake(mutex_, portMAX_DELAY);
   status_.state = CloudStatus::State::Paired;
-  status_.pairCode[0] = 0;
   strlcpy(status_.deviceName, d.name.c_str(), sizeof status_.deviceName);
   xSemaphoreGive(mutex_);
   if (settings_->label() != d.name.c_str()) settings_->setLabel(d.name.c_str());

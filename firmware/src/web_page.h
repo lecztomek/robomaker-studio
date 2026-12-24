@@ -33,8 +33,8 @@ button.sec{background:#e3e8ef;color:#223}button.red{background:#d33}
 <div class="cols"><div>
 <div class="card prog"><h2>Wgrany program</h2><div id="pg" class="hint">…</div></div>
 <div class="card" id="pair" style="display:none">
-<h2>Parowanie z kontem</h2><div class="code" id="code">---</div>
-<div class="hint">Wpisz ten kod na stronie RoboMaker Studio → Roboty</div></div>
+<h2 id="pairH">Parowanie z kontem</h2><div class="code" id="code">---</div>
+<div class="hint" id="pairHint">Wpisz ten kod na stronie RoboMaker Studio → Roboty</div></div>
 <a class="big" id="panelLink" href="/panel" style="display:none">🎛 Panel sterowania</a>
 <a class="big" href="/diag" style="background:#e3e8ef;color:#223;font-size:17px;padding:12px">🔧 Czujniki i test</a>
 </div><div>
@@ -58,7 +58,9 @@ async function refresh(){
  try{const s=await (await fetch('/api/status')).json();
  const w=s.wifi,c=s.cloud,p=s.project;
  $('panelLink').style.display=p.hasPanel?'block':'none';
- $('pair').style.display=c.state=='unpaired'?'block':'none';$('code').textContent=c.code||'---';
+ $('pair').style.display=c.code?'block':'none';$('code').textContent=c.code||'---';
+ const pd=c.state=='paired';$('pairH').textContent=pd?'Kod dla kolejnej osoby':'Parowanie z kontem';
+ $('pairHint').textContent=pd?'Ktoś jeszcze chce używać tego robota? Niech wpisze ten kod na stronie RoboMaker Studio → 🤖 Roboty (kod zmienia się co kilkanaście minut).':'Wpisz ten kod na stronie RoboMaker Studio → 🤖 Roboty';
  let h='';
  h+=row('WiFi',w.connected?'<span class="ok">'+esc(w.ssid)+'</span> ('+w.ip+', '+w.rssi+' dBm)':(w.ap?'tryb konfiguracji: '+esc(w.apName):'łączenie…'));
  h+=row('Chmura',cs[c.state]||c.state)+(c.state=='paired'?row('Robot',esc(c.name||'-')):'');

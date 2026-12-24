@@ -42,14 +42,35 @@ service cloud.firestore {
       allow delete: if signedIn();
     }
 
+    // A robot can be shared: `owner` claimed it (and may unpair it), `users` may use it
+    // (deploy, rename, open the panel). Others join with the robot's current code.
     match /devices/{dev} {
-      allow get: if signedIn() && (request.auth.uid == dev || resource.data.owner == request.auth.uid);
-      allow list: if isOwner();
+      function users() { return resource.data.get('users', []); }
+      function isMember() { return signedIn() && (resource.data.owner == request.auth.uid || request.auth.uid in users()); }
+      function freshCode(code) {
+        return get(/databases/$(database)/documents/pairing/$(code)).data.device == dev
+          && request.time < get(/databases/$(database)/documents/pairing/$(code)).data.createdAt + duration.value(15, 'm');
+      }
+      function newUsers() { return request.resource.data.get('users', []); }
+      allow get: if signedIn() && (request.auth.uid == dev || isMember());
+      allow list: if isMember();
       // Claim: only with a fresh pairing code issued by this very robot.
       allow create: if isPerson() && keepsOwner()
-        && get(/databases/$(database)/documents/pairing/$(request.resource.data.pairCode)).data.device == dev
-        && request.time < get(/databases/$(database)/documents/pairing/$(request.resource.data.pairCode)).data.createdAt + duration.value(15, 'm');
-      allow update: if (isOwner() && keepsOwner() && changes(['name', 'deployRev', 'deployedAt', 'deployedProject', 'deployedTitle', 'deployedRevision', 'program', 'panel', 'settings']))
+        && newUsers() == [request.auth.uid]
+        && freshCode(request.resource.data.pairCode);
+      allow update: if
+        // members: deployment and name
+        (isMember() && changes(['name', 'deployRev', 'deployedAt', 'deployedProject', 'deployedTitle', 'deployedRevision', 'program', 'panel', 'settings']))
+        // join with the robot's current code: add exactly yourself
+        || (isPerson() && !isMember() && changes(['users', 'joinCode'])
+            && newUsers().hasAll(users()) && newUsers().removeAll(users()) == [request.auth.uid]
+            && freshCode(request.resource.data.joinCode))
+        // leave
+        || (isMember() && request.auth.uid != resource.data.owner && changes(['users'])
+            && newUsers() == users().removeAll([request.auth.uid]))
+        // owner removes others (never themself)
+        || (isOwner() && changes(['users']) && users().hasAll(newUsers()))
+        // the robot itself: heartbeat
         || (signedIn() && request.auth.uid == dev && changes(['lastSeen', 'fw', 'vmVersion', 'loadedProject', 'loadedRevision', 'localIp', 'apName']));
       allow delete: if isOwner();
     }

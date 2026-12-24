@@ -146,6 +146,13 @@ FirebaseClient::Result FirebaseClient::createPairing(const char* code) {
   return Result::Ok;
 }
 
+FirebaseClient::Result FirebaseClient::deletePairing(const char* code) {
+  String resp;
+  int http = request("DELETE", docUrl(String("pairing/") + code), nullptr, nullptr, true, resp);
+  if (http != 200) return fail(http, resp);
+  return Result::Ok;
+}
+
 FirebaseClient::Result FirebaseClient::getDeployment(cloudutil::DeploymentDoc& out) {
   String url = docUrl(String("devices/") + uid_.c_str()) +
                "?mask.fieldPaths=deployRev&mask.fieldPaths=deployedProject&mask.fieldPaths=deployedTitle"

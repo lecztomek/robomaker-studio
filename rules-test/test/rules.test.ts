@@ -37,7 +37,7 @@ async function pairRobot() {
   await assertSucceeds(getDoc(doc(alice(), "pairing/ABC123")));
   await assertSucceeds(
     setDoc(doc(alice(), "devices/robot1"), {
-      owner: "alice", name: "R", pairCode: "ABC123", pairedAt: serverTimestamp(),
+      owner: "alice", users: ["alice"], name: "R", pairCode: "ABC123", pairedAt: serverTimestamp(),
     }),
   );
 }
@@ -77,11 +77,11 @@ test("pairing: robot creates code for itself only, with server time", async () =
 
 test("claim: needs a valid code for that robot, cannot steal a paired robot", async () => {
   await setDoc(doc(robot(), "pairing/ABC123"), { device: "robot1", createdAt: serverTimestamp() });
-  const base = { owner: "alice", name: "R", pairedAt: serverTimestamp() };
+  const base = { owner: "alice", users: ["alice"], name: "R", pairedAt: serverTimestamp() };
   await assertFails(setDoc(doc(alice(), "devices/robot2"), { ...base, pairCode: "ABC123" }), "code of another robot");
   await assertFails(setDoc(doc(robot(), "devices/robot1"), { ...base, owner: "robot1", pairCode: "ABC123" }), "robot cannot claim itself");
   await assertSucceeds(setDoc(doc(alice(), "devices/robot1"), { ...base, pairCode: "ABC123" }));
-  await assertFails(setDoc(doc(bob(), "devices/robot1"), { ...base, owner: "bob", pairCode: "ABC123" }), "steal");
+  await assertFails(setDoc(doc(bob(), "devices/robot1"), { ...base, owner: "bob", users: ["bob"], pairCode: "ABC123" }), "steal");
 });
 
 test("claim: expired code is rejected", async () => {
@@ -89,7 +89,7 @@ test("claim: expired code is rejected", async () => {
     await setDoc(doc(ctx.firestore(), "pairing/OLD234"), { device: "robot1", createdAt: Timestamp.fromMillis(Date.now() - 16 * 60_000) });
   });
   await assertFails(
-    setDoc(doc(alice(), "devices/robot1"), { owner: "alice", name: "R", pairCode: "OLD234", pairedAt: serverTimestamp() }),
+    setDoc(doc(alice(), "devices/robot1"), { owner: "alice", users: ["alice"], name: "R", pairCode: "OLD234", pairedAt: serverTimestamp() }),
   );
 });
 
@@ -123,4 +123,38 @@ test("device updates: robot only heartbeat fields, owner only name/active", asyn
   await assertFails(deleteDoc(doc(robot(), "devices/robot1")));
   await assertSucceeds(deleteDoc(doc(alice(), "devices/robot1")));
   await assertSucceeds(getDoc(doc(robot(), "devices/robot1")), "after unpair the robot sees 404 again");
+});
+
+test("sharing: others join with the robot's code, deploy, leave; owner manages", async () => {
+  await pairRobot();
+  const join = (who: ReturnType<typeof bob>, uid: string, code: string, users: string[]) =>
+    updateDoc(doc(who, "devices/robot1"), { users, joinCode: code });
+  await assertFails(join(bob(), "bob", "ABC123", ["alice", "bob", "carol"]), "only yourself");
+  await assertFails(updateDoc(doc(bob(), "devices/robot1"), { users: ["alice", "bob"], joinCode: "NOPE23" }), "bad code");
+  await assertFails(updateDoc(doc(bob(), "devices/robot1"), { users: ["bob"], joinCode: "ABC123" }), "cannot drop alice");
+  await assertFails(updateDoc(doc(bob(), "devices/robot1"), { users: ["alice", "bob"], joinCode: "ABC123", owner: "bob" }), "cannot take over");
+  await assertSucceeds(join(bob(), "bob", "ABC123", ["alice", "bob"]));
+  await assertSucceeds(getDoc(doc(bob(), "devices/robot1")));
+  await assertSucceeds(getDocs(query(collection(bob(), "devices"), where("users", "array-contains", "bob"))));
+  const dep = { deployRev: 2, deployedAt: serverTimestamp(), deployedProject: "pb", deployedTitle: "B", deployedRevision: 1, program: "UkJWTQ==", panel: "null", settings: "null" };
+  await assertSucceeds(updateDoc(doc(bob(), "devices/robot1"), dep), "member deploys");
+  await assertFails(updateDoc(doc(bob(), "devices/robot1"), { owner: "bob" }));
+  await assertFails(updateDoc(doc(bob(), "devices/robot1"), { users: ["bob"] }), "member cannot remove the owner");
+  await assertFails(deleteDoc(doc(bob(), "devices/robot1")), "only the owner unpairs");
+  await assertSucceeds(updateDoc(doc(bob(), "devices/robot1"), { users: ["alice"] }), "leave");
+  await assertFails(getDoc(doc(bob(), "devices/robot1")));
+  await assertSucceeds(join(bob(), "bob", "ABC123", ["alice", "bob"]));
+  await assertFails(updateDoc(doc(alice(), "devices/robot1"), { users: ["alice", "bob", "carol"] }), "owner cannot add");
+  await assertSucceeds(updateDoc(doc(alice(), "devices/robot1"), { users: ["alice"] }), "owner removes bob");
+  await assertFails(getDoc(doc(bob(), "devices/robot1")));
+});
+
+test("sharing: legacy robot without users list", async () => {
+  await setDoc(doc(robot(), "pairing/ABC123"), { device: "robot1", createdAt: serverTimestamp() });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "devices/robot1"), { owner: "alice", name: "R", pairCode: "ABC123" });
+  });
+  await assertSucceeds(getDoc(doc(alice(), "devices/robot1")));
+  await assertSucceeds(updateDoc(doc(bob(), "devices/robot1"), { users: ["bob"], joinCode: "ABC123" }));
+  await assertSucceeds(getDoc(doc(bob(), "devices/robot1")));
 });
